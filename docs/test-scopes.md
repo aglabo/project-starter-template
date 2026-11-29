@@ -28,7 +28,6 @@ description: テストコードのテスト ID (`T-<scope>-<target>-NN`) が使�
 | `MML` | `run-markdownlint.sh` `main()`         |
 | `MSC` | `run-shellcheck.sh` `main()`           |
 | `MSE` | `run-secretlint.sh` `main()`           |
-| `MSF` | `run-shfmt.sh` `main()`                |
 | `MSL` | `run-shellspec.sh` `main()`            |
 | `MTL` | `run-textlint.sh` `main()`             |
 | `SUW` | `run-shellspec.sh` `should_use_wsl()`  |
