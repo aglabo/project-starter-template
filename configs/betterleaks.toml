@@ -14,4 +14,3 @@ betterleaksMinVersion = "v1.0.0"
 # use betterleaks built-in rules (a config without rules detects nothing)
 [extend]
 useDefault = true
-

@@ -141,7 +141,7 @@ Describe 'T-RUN-MAL: run-actionlint.sh main()'
       The line 2 of contents of file "${_STUB_LOG}" should equal "${_TEST_DIR}/home/.config/global-configs/jactionlint.yaml"
     End
 
-    It "[Edge] T-RUN-MAL-08: XDG_CONFIG_HOME=\"\" -> <tmp>/home/.config/global-configs/jactionlint.yaml"
+    It '[Edge] T-RUN-MAL-08: XDG_CONFIG_HOME="" -> <tmp>/home/.config/global-configs/jactionlint.yaml'
       XDG_CONFIG_HOME=""
       HOME="${_TEST_DIR}/home"
       _create_global_config "${_TEST_DIR}/home/.config"
@@ -161,7 +161,7 @@ Describe 'T-RUN-MAL: run-actionlint.sh main()'
       The line 2 of contents of file "${_STUB_LOG}" should equal "${_TEST_DIR}/xdg/global-configs/jactionlint.yaml"
     End
 
-    It "[Edge] T-RUN-MAL-10: main \"my flow.yml\" -> forwarded as a single argument"
+    It '[Edge] T-RUN-MAL-10: main "my flow.yml" -> forwarded as a single argument'
       # shellcheck disable=SC2034 # read by main() via utils.lib.sh
       XDG_CONFIG_HOME="${_TEST_DIR}/xdg"
       _create_global_config "${_TEST_DIR}/xdg"

@@ -99,7 +99,7 @@ _setup_resolve_global_configdir_fixture() {
 # @sideeffect Creates _RCF_FIXTURE_ROOT and its contents on disk
 #
 _setup_resolve_config_file_fixture() {
-  mkdir -p "${_RCF_PROJECT_WITH_LOCAL}/configs" "$_RCF_PROJECT_WITHOUT_LOCAL"     "${_RCF_XDG_WITH_FILE}/global-configs/tool" "${_RCF_XDG_WITHOUT_FILE}/global-configs"     "${_RCF_HOME_WITH_FILE}/.config/global-configs/tool" "$_RCF_HOME_WITHOUT_CONFIG"
+  mkdir -p "${_RCF_PROJECT_WITH_LOCAL}/configs" "$_RCF_PROJECT_WITHOUT_LOCAL" "${_RCF_XDG_WITH_FILE}/global-configs/tool" "${_RCF_XDG_WITHOUT_FILE}/global-configs" "${_RCF_HOME_WITH_FILE}/.config/global-configs/tool" "$_RCF_HOME_WITHOUT_CONFIG"
   : > "${_RCF_PROJECT_WITH_LOCAL}/${_RCF_LOCAL_RELPATH}"
   : > "${_RCF_XDG_WITH_FILE}/global-configs/${_RCF_GLOBAL_RELPATH}"
   : > "${_RCF_HOME_WITH_FILE}/.config/global-configs/${_RCF_GLOBAL_RELPATH}"

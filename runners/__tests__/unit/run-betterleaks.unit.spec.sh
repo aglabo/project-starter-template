@@ -137,7 +137,7 @@ Describe 'T-RUN-MBL: run-betterleaks.sh main()'
       The line 1 of contents of file "${_STUB_LOG}" should equal "git"
     End
 
-    It "[Edge] T-RUN-MBL-08: main \"my dir\" -> forwarded as a single argument"
+    It '[Edge] T-RUN-MBL-08: main "my dir" -> forwarded as a single argument'
       _create_local_config
       When call main "my dir"
       The status should equal 0

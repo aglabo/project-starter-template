@@ -59,7 +59,7 @@ setup_temp_specs() {
   # Rebuild until the completion marker exists. Testing the root with `-d` instead
   # would also accept a tree a parallel job is still filling in, yielding a
   # short spec list. `-f` is a builtin test, not a fork()
-  if [[ ! -f $__ready   ]]; then
+  if [[ ! -f $__ready ]]; then
     # Fake spec files mirroring the real layout (no e2e directory on purpose)
     local __spec __dir
     local -A __seen=()

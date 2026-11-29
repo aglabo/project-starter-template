@@ -35,7 +35,7 @@ set -euo pipefail
 greeting() {
   local name="${1:-}"
 
-  if [[ -z $name   ]]; then
+  if [[ -z $name ]]; then
     echo "Error: Name parameter is required" >&2
     return 1
   fi
@@ -54,6 +54,6 @@ main() {
 }
 
 # Execute main only if script is run directly (not sourced)
-if [[ ${BASH_SOURCE[0]} == "${0}"   ]]; then
+if [[ ${BASH_SOURCE[0]} == "${0}" ]]; then
   main "$@"
 fi

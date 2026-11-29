@@ -53,7 +53,7 @@ _setup_mode_stub() {
 _setup_decoy_tree() {
   make_temp_dir _DECOY_ROOT || return 1
   mkdir -p "${_DECOY_ROOT}/not__tests__/unit" "${_DECOY_ROOT}/pkg/__tests__/unit"
-  touch "${_DECOY_ROOT}/not__tests__/unit/decoy.spec.sh"     "${_DECOY_ROOT}/pkg/__tests__/unit/real.spec.sh"
+  touch "${_DECOY_ROOT}/not__tests__/unit/decoy.spec.sh" "${_DECOY_ROOT}/pkg/__tests__/unit/real.spec.sh"
   _ORIG_ROOT="${SPEC_SEARCH_ROOT:-}"
   # shellcheck disable=SC2034
   SPEC_SEARCH_ROOT="$_DECOY_ROOT"
