@@ -34,11 +34,9 @@ pre-push:
   commands:
     # scan every outgoing commit: catches commits that skipped pre-commit
     # (--no-verify, merge, rebase, cherry-pick) and secrets removed later.
-    # `{all_files}`, narrowed by `glob` to the runner itself, keeps lefthook from
-    # skipping a push with no net file change.
-    # The runner must be tracked by git: otherwise the scan is silently skipped.
+    # `{all_files}` keeps lefthook from skipping a push with no net file change.
+    # The runner ignores the file paths in this mode.
     betterleaks:
-      glob: "**/*.sh"
       run: bash runners/run-betterleaks.sh --outgoing "{1}" {all_files}
 
     actionslock:
