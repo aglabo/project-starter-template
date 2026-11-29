@@ -151,7 +151,7 @@ _setup_fake_wsl() {
   _FMW_CALL_LOG="${_FMW_STUB_DIR}/wsl-calls.log"
   _FMW_BASH="$(command -v bash)"
   mkdir -p "$_FMW_WSL_BIN"
-  : >"$_FMW_CALL_LOG"
+  : > "$_FMW_CALL_LOG"
 
   local __command
   for __command in "${_FMW_PRESENT_COMMANDS[@]}"; do
@@ -160,10 +160,10 @@ _setup_fake_wsl() {
 
   # shellcheck disable=SC2329 # Called indirectly from find_missing_wsl_commands()
   wsl.exe() {
-    printf 'wsl.exe\n' >>"$_FMW_CALL_LOG"
+    printf 'wsl.exe\n' >> "$_FMW_CALL_LOG"
     local __probe=''
     while (($# > 0)); do
-      if [[ "$1" == '-c' ]]; then
+      if [[ $1 == '-c' ]]; then
         __probe="$2"
         shift 2
         break
