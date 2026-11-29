@@ -108,6 +108,20 @@ Describe 'T-RUN-MBL: run-betterleaks.sh main()'
       The status should equal 0
       The line 3 of contents of file "${_STUB_LOG}" should equal "${_TEST_DIR}/configs/betterleaks.toml"
     End
+
+    It "[Normal] T-RUN-MBL-10: main --outgoing origin -> git <options> --log-opts=<outgoing commits to origin>"
+      _create_local_config
+      When call main --outgoing origin
+      The status should equal 0
+      The lines of contents of file "${_STUB_LOG}" should equal 7
+      The line 1 of contents of file "${_STUB_LOG}" should equal "git"
+      The line 2 of contents of file "${_STUB_LOG}" should equal "--config"
+      The line 3 of contents of file "${_STUB_LOG}" should equal "${_TEST_DIR}/configs/betterleaks.toml"
+      The line 4 of contents of file "${_STUB_LOG}" should equal "--no-banner"
+      The line 5 of contents of file "${_STUB_LOG}" should equal "--redact"
+      The line 6 of contents of file "${_STUB_LOG}" should equal "--verbose"
+      The line 7 of contents of file "${_STUB_LOG}" should equal "--log-opts=--diff-merges=first-parent HEAD --branches --tags --not --remotes=origin"
+    End
   End
 
   Describe 'When: Error cases'
@@ -125,6 +139,29 @@ Describe 'T-RUN-MBL: run-betterleaks.sh main()'
       The status should equal 78
       The stderr should equal "Error: config file not found: ${_TEST_DIR}/configs/betterleaks.toml (local), no global-configs directory: ${_TEST_DIR}/xdg/global-configs, ${_TEST_DIR}/home/.config/global-configs (global)"
       The contents of file "${_STUB_LOG}" should equal ""
+    End
+
+    It "[Error] T-RUN-MBL-12: main --outgoing without a remote -> returns 2, betterleaks not called"
+      _create_local_config
+      When call main --outgoing
+      The status should equal 2
+      The stderr should equal "Error: --outgoing requires a remote name"
+      The contents of file "${_STUB_LOG}" should equal ""
+    End
+
+    It '[Error] T-RUN-MBL-13: main --outgoing "" -> returns 2, betterleaks not called'
+      _create_local_config
+      When call main --outgoing ""
+      The status should equal 2
+      The stderr should equal "Error: --outgoing requires a remote name"
+      The contents of file "${_STUB_LOG}" should equal ""
+    End
+
+    It "[Error] T-RUN-MBL-14: main --outgoing origin with betterleaks returning 1 -> returns 1"
+      _STUB_RC=1
+      _create_local_config
+      When call main --outgoing origin
+      The status should equal 1
     End
   End
 
@@ -153,6 +190,14 @@ Describe 'T-RUN-MBL: run-betterleaks.sh main()'
       The lines of contents of file "${_STUB_LOG}" should equal 14
       The line 7 of contents of file "${_STUB_LOG}" should equal "a"
       The line 14 of contents of file "${_STUB_LOG}" should equal "b"
+    End
+
+    It "[Edge] T-RUN-MBL-11: main --outgoing origin a -> trailing paths are ignored"
+      _create_local_config
+      When call main --outgoing origin a
+      The status should equal 0
+      The lines of contents of file "${_STUB_LOG}" should equal 7
+      The line 7 of contents of file "${_STUB_LOG}" should end with "--remotes=origin"
     End
   End
 End
