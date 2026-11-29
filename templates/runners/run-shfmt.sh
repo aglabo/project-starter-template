@@ -1,1 +1,0 @@
-../../runners/run-shfmt.sh
