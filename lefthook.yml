@@ -32,15 +32,14 @@ pre-commit:
 pre-push:
   parallel: true
   commands:
-    # scan every unpushed commit: catches commits that skipped pre-commit
+    # scan every outgoing commit: catches commits that skipped pre-commit
     # (--no-verify, merge, rebase, cherry-pick) and secrets removed later.
-    # `files` + `{files}` keeps lefthook from skipping a push with no net file change.
-    # `files` must list an existing file: with an empty list the scan is silently skipped.
+    # `{all_files}`, narrowed by `glob` to the runner itself, keeps lefthook from
+    # skipping a push with no net file change.
+    # The runner must be tracked by git: otherwise the scan is silently skipped.
     betterleaks:
-      files: echo configs/betterleaks.toml
-      run: >-
-        betterleaks git --config={files} --no-banner --redact --verbose
-        --log-opts="--diff-merges=first-parent HEAD --branches --tags --not --remotes={1}"
+      glob: "**/*.sh"
+      run: bash runners/run-betterleaks.sh --outgoing "{1}" {all_files}
 
     actionslock:
       glob:
