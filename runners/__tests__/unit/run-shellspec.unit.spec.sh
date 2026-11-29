@@ -80,7 +80,7 @@ _MISSING_COMMANDS_JOINED='jq rg'
 # @sideeffect Sets SHELLSPEC_NO_WSL
 #
 _set_no_wsl_flag() {
-  if [[ "$1" == "$_NO_WSL_EMPTY_TOKEN" ]]; then
+  if [[ $1 == "$_NO_WSL_EMPTY_TOKEN" ]]; then
     SHELLSPEC_NO_WSL=''
   else
     SHELLSPEC_NO_WSL="$1"
@@ -118,7 +118,7 @@ _setup_route_stubs() {
     printf '[exec_in_wsl]'
     printf '[%s]' "$@"
   }
-  if [[ "$__wsl_state" == "$_WSL_AVAILABLE" ]]; then
+  if [[ $__wsl_state == "$_WSL_AVAILABLE" ]]; then
     # shellcheck disable=SC2329 # called indirectly from main() / check_wsl_ready()
     is_wsl_available() { return 0; }
   else

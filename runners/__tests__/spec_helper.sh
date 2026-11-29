@@ -45,7 +45,7 @@ make_temp_dir() {
 remove_temp_dir() {
   local __var
   for __var in "$@"; do
-    if [[ -n ${!__var:-}   ]]; then
+    if [[ -n ${!__var:-} ]]; then
       rm -rf "${!__var}"
     fi
     unset "$__var"
