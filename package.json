@@ -35,9 +35,9 @@
     "sync:configs:all": "pnpm -r run sync:configs"
   },
   "devDependencies": {
-    "@commitlint/config-conventional": "^21.2.4"
+    "@commitlint/config-conventional": "^21.3.0"
   },
-  "packageManager": "pnpm@12.23.0",
+  "packageManager": "pnpm@12.25.1",
   "engines": {
     "pnpm": ">=12"
   },
