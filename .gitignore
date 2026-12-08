@@ -1,5 +1,5 @@
 # src: .gitignore
-# @(#) : main ignore settings: template
+# @(#) : git ignore basic settings
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #
@@ -7,18 +7,22 @@
 # https://opensource.org/licenses/MIT
 
 ## ------------------------------------------------------------
-##   Base; ignore all files
+##   default: ignore all files
 # ignore all
 *
 
 ## ---------------------------------------------------------------
-##   General
+##   General settings, docuements
 
 ## Basic Documents
 # Allow README, LICENSE, CONTRIBUTING
 !**/README*
 !**/LICENSE*
 !**/CONTRIBUTING*
+
+# Allow version up documents
+!**/CHANGELOG*
+!**/Release-Note*
 
 # Allow .github directories
 !.github/
@@ -27,22 +31,26 @@
 # Allow editorconfig
 !**/.editorconfig
 
-# Allow settings
-!**/settings.json
-
-
 ## Root configs
+# allow on ext
+!*.json
+!*.jsonc
+!*.yaml
+!*.yml
+!*rc
+
+# allow pnpm packages
 !**/package.json
 !**/pnpm-lock.yaml
-!**/renovate.json
-!**/lefthook.yml
-!**/dprint.jsonc
-!**/.shellspec
-!**/.mcp.json
-!**/CHANGELOG.*
-!**/Release-Note.*
 
-## Project directories
+# allow shell settings
+!**/.shellspec
+
+## Allow Programming Language settings
+!/tsconfig.json
+!/vitest.config.ts
+
+## Project general directories, configs, scripts
 # config files
 !configs/
 !configs/**
@@ -54,15 +62,22 @@
 !configs/**/*.js
 !configs/**/*.mjs
 
-# runners & scripts
+# shared base configs (copy source for derived repos)
+!/base/
+!/base/**
+
+## Scripts
+# runners (for pnpm scripts)
 !/runners
 !/runners/**
 !/runners/**/*.sh
+!/runners/**/*.ts
+
+# scripts (develop environment, ...)
 !/scripts
 !/scripts/**
 !/scripts/**/*.sh
 !/scripts/**/*.ts
-
 
 # Documents
 !/docs/
@@ -72,7 +87,7 @@
 
 
 ## AI Agents
-#  AGENT.md
+# AI Agents general
 !**/AGENT.md
 !**/CLAUDE*.md
 
@@ -84,30 +99,32 @@
 ##  Editor
 #   VSCode
 !.vscode/
+!.vscode/**/
 !.vscode/settings.json
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/extensions.json
 !.vscode/*.code-snippets
 
-# VSCode cSpell
-!.vscode/cspell*.json
-!.vscode/cspell*/**/
+# cspell settings, dictionaries
+!.vscode/cspell*
 !.vscode/cspell*/**/*.dic
 
-## ---------------------------------------------------------------
-##  Project specific
+# Allow settings
+!**/settings.json
+**/*.local.*
 
-# Allow Templates (for project-starter-template repo)
-!/templates/
-!/templates/**
-!/base/
-!/base/**
 
-# source (tests live in src/**/__tests__/{unit,functional,integration,e2e})
+## ----------------------------------------------------------------
+##   Project Specific
+
+## templates
+!templates/
+!templates/**
 
 ## ---------------------------------------------------------------
 ##   Allow ignore
+
 # allow all gitignore
 !**/.gitignore
 !**/*ignore
@@ -115,7 +132,6 @@
 ## ---------------------------------------------------------------
 ##  Re-exclude: secrets and generated files
 ##  Must stay last: these rules undo the broad allow rules above
-
 
 #   OS specific files
 .DS_Store
@@ -162,6 +178,7 @@ thumbs.db
 
 #   node
 **/node_modules/
+**/dist/
 **/.pnpm-store/
 
 # Beads / Dolt files (added by bd init)
@@ -173,4 +190,3 @@ thumbs.db
 .beads-credential-key
 .beads/proxieddb/
 *.gate.lock*
-
