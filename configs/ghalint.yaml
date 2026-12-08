@@ -9,6 +9,7 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/suzuki-shunsuke/ghalint/main/json-schema/ghalint.json
 
 # Exclude specific policies if needed
-# excludes:
-# Job-level reusable workflows are not recorded by `gh actions-lock`,
-# so ghalint cannot see them as locked; they are pinned by full tag instead.
+excludes:
+  # Ignore sha pin from ci-platform's workflow
+  - policy_name: action_ref_should_be_full_length_commit_sha
+    action_name: "*/ci-platform/.github/workflows/*"
