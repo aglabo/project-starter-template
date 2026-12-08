@@ -1,5 +1,5 @@
 # src: ./configs/ls-lint.yaml
-# @(#) : ls-lint configuration for filename conventions
+# @(#) : filename linter configuration: TypeScript file
 #
 # Copyright (c) 2025 atsushifx <https://github.com/atsushifx>
 #
@@ -30,6 +30,7 @@ ls:
 ignore:
   - "**/.git"
   - "**/.github"
+  - "**/.beads"
   - "**/lib"
   - "**/module"
   - "**/node_modules"

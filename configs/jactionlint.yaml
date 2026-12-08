@@ -1,4 +1,4 @@
-# src: configs/jactionlint.yaml
+# src: global-configs/jactionlint.yaml
 # @(#) : jactionlint configuration
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
@@ -14,12 +14,23 @@ profile: default
 # Online
 online: false
 
-# Set the level of a rule by its ID: "error" (fails the run), "warn", "info" or
-# "off". A rule with options takes a mapping.
+# Rules
 rules:
-  missing-timeout: warn # lower the level of a rule the profile enables
+  missing-timeout: warn
   require-shell: error
-  unpinned-uses: off # SHA pinning is enforced by gh actions-lock (actions.lock)
+
+  # Pin external actions through actions.lock.
+  # Allow refs for internally managed reusable workflows.
+  unpinned-uses:
+    level: error
+    policies:
+      "*": hash-pin
+      "aglabo/ci-platform/.github/workflows": ref-pin
+
+  # Validate actions.lock consistency.
+  actions-lock: error
+
+  # Keep inline scripts small and maintainable.
   max-run-lines:
     level: warn
-    max: 120
+    max: 100
