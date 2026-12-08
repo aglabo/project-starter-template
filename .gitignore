@@ -7,7 +7,8 @@
 # https://opensource.org/licenses/MIT
 
 ## ------------------------------------------------------------
-##   default: ignore all files
+##   Base; ignore all files
+# ignore all
 *
 
 ## ---------------------------------------------------------------
@@ -71,20 +72,14 @@
 
 
 ## AI Agents
-# General
+#  AGENT.md
 !**/AGENT.md
-
-# claude code
 !**/CLAUDE*.md
 
 # allowlist details: .claude/.gitignore
 !.claude/
-!.claude/agents/
-!.claude/agents/**
-!.claude/rules/
-!.claude/rules/**
-!.claude/commands/
-!.claude/commands/**
+!.claude/**/
+!.claude/**/*.md
 
 ##  Editor
 #   VSCode
@@ -94,8 +89,11 @@
 !.vscode/launch.json
 !.vscode/extensions.json
 !.vscode/*.code-snippets
-!.vscode/cspell*
-!.vscode/cspell*/**
+
+# VSCode cSpell
+!.vscode/cspell*.json
+!.vscode/cspell*/**/
+!.vscode/cspell*/**/*.dic
 
 ## ---------------------------------------------------------------
 ##  Project specific
@@ -108,10 +106,16 @@
 
 # source (tests live in src/**/__tests__/{unit,functional,integration,e2e})
 
+## ---------------------------------------------------------------
+##   Allow ignore
+# allow all gitignore
+!**/.gitignore
+!**/*ignore
 
 ## ---------------------------------------------------------------
 ##  Re-exclude: secrets and generated files
 ##  Must stay last: these rules undo the broad allow rules above
+
 
 #   OS specific files
 .DS_Store
@@ -170,11 +174,3 @@ thumbs.db
 .beads/proxieddb/
 *.gate.lock*
 
-
-
-## ---------------------------------------------------------------
-##   Allow ignore
-
-# allow all gitignore
-!**/.gitignore
-!**/*ignore

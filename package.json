@@ -18,6 +18,7 @@
   "type": "module",
   "scripts": {
     "prepare": "bash ./scripts/setup-dev-env.sh",
+    "clean:dist": "rimraf .tools",
     "scan:secrets": "concurrently --raw --group \"bash runners/run-betterleaks.sh\" \"secretlint\"",
     "check:dprint": "dprint check --list-different",
     "check:dprint:diff": "dprint check",
@@ -37,7 +38,7 @@
   "devDependencies": {
     "@commitlint/config-conventional": "^21.3.0"
   },
-  "packageManager": "pnpm@12.25.1",
+  "packageManager": "pnpm@12.26.0",
   "engines": {
     "pnpm": ">=12"
   },
