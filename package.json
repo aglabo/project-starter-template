@@ -1,6 +1,6 @@
 {
   "name": "@aglabo/project-starter-template",
-  "version": "1.0.0",
+  "version": "0.0.1",
   "private": true,
   "description": "Development environment for project-starter-template",
   "keywords": [
@@ -18,7 +18,7 @@
   "type": "module",
   "scripts": {
     "prepare": "bash ./scripts/setup-dev-env.sh",
-    "clean:dist": "rimraf .tools",
+    "clean:dist": "rimraf dist",
     "scan:secrets": "concurrently --raw --group \"bash runners/run-betterleaks.sh\" \"secretlint\"",
     "check:dprint": "dprint check --list-different",
     "check:dprint:diff": "dprint check",
@@ -36,7 +36,8 @@
     "sync:configs:all": "pnpm -r run sync:configs"
   },
   "devDependencies": {
-    "@commitlint/config-conventional": "^21.3.0"
+    "@commitlint/config-conventional": "^21.3.0",
+    "@types/node": "^26.6.11"
   },
   "packageManager": "pnpm@12.26.0",
   "engines": {
