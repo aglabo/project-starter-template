@@ -38,6 +38,7 @@
 !*.yaml
 !*.yml
 !*rc
+!*spec
 
 # allow pnpm packages
 !**/package.json
@@ -45,10 +46,6 @@
 
 # allow shell settings
 !**/.shellspec
-
-## Allow Programming Language settings
-!/tsconfig.json
-!/vitest.config.ts
 
 ## Project general directories, configs, scripts
 # config files
@@ -106,8 +103,10 @@
 !.vscode/extensions.json
 !.vscode/*.code-snippets
 
+
 # cspell settings, dictionaries
 !.vscode/cspell*
+!.vscode/cspell*/**/
 !.vscode/cspell*/**/*.dic
 
 # Allow settings
@@ -123,7 +122,12 @@
 !templates/**
 
 ## ---------------------------------------------------------------
-##   Allow ignore
+##   Allow settings/ignore
+## ---------------------------------------------------------------
+
+# Allow settings
+!**/settings.json
+**/*.local.*
 
 # allow all gitignore
 !**/.gitignore

@@ -112,7 +112,7 @@ _parse_args() {
     return 1
   fi
 
-  if ! printf '%s' "$_NEW_VERSION" | grep -qE "^${_SEMVER_RE}$"; then
+  if ! grep -qE "^${_SEMVER_RE}$" <<<"$_NEW_VERSION"; then
     printf 'Error: "%s" is not a valid semver (expected X.Y.Z, no "v" prefix)\n' "$_NEW_VERSION" >&2
     return 1
   fi
