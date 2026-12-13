@@ -88,4 +88,62 @@ Describe 'prepare-commit-msg.sh'
       End
     End
   End
+
+  Describe 'T-SCR-AOP: args_options()'
+    Describe 'When: Normal cases'
+      Parameters
+        "--output"
+        "-o"
+      End
+
+      It '[Normal] T-SCR-AOP-01: sets OUTPUT_FILE and AI_MODEL with "%1"'
+        When call args_options "$1" "msg.txt" --model "haiku"
+        The variable OUTPUT_FILE should eq "msg.txt"
+        The variable AI_MODEL should eq "haiku"
+        The status should be success
+      End
+    End
+
+    Describe 'When: Edge cases'
+      It '[Edge] T-SCR-AOP-02: keeps the defaults without arguments'
+        When call args_options
+        The variable OUTPUT_FILE should eq ""
+        The variable AI_MODEL should eq "${DEFAULT_AI_MODEL}"
+        The status should be success
+      End
+
+      It '[Edge] T-SCR-AOP-03: accepts the --name=value form'
+        When call args_options --output=msg.txt --model=haiku
+        The variable OUTPUT_FILE should eq "msg.txt"
+        The variable AI_MODEL should eq "haiku"
+        The status should be success
+      End
+
+      It '[Edge] T-SCR-AOP-04: uses the first of the git hook arguments as OUTPUT_FILE'
+        When call args_options "COMMIT_EDITMSG" "message" "abc123" "extra"
+        The variable OUTPUT_FILE should eq "COMMIT_EDITMSG"
+        The status should be success
+      End
+
+      It '[Edge] T-SCR-AOP-05: prefers --output over the positional file'
+        When call args_options "hook.txt" --output "msg.txt"
+        The variable OUTPUT_FILE should eq "msg.txt"
+        The status should be success
+      End
+    End
+
+    Describe 'When: Error cases'
+      It '[Error] T-SCR-AOP-06: reports a missing value'
+        When call args_options --model
+        The error should include "--model requires a value"
+        The status should eq 1
+      End
+
+      It '[Error] T-SCR-AOP-07: rejects an unknown option'
+        When call args_options --unknown
+        The error should include "Unknown option: --unknown"
+        The status should eq 1
+      End
+    End
+  End
 End
