@@ -23,6 +23,10 @@
 
 set -euo pipefail
 
+_AGLA_LIB_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/libs"
+# shellcheck source=scripts/libs/args.lib.sh
+. "${_AGLA_LIB_DIR}/args.lib.sh"
+
 PROJECT_ROOT="$(git rev-parse --show-toplevel 2> /dev/null || { cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd; })"
 
 _SEMVER_RE='[0-9]+\.[0-9]+\.[0-9]+'
@@ -82,46 +86,39 @@ _first_semver() { grep -oE "$_SEMVER_RE" | head -n1 || true; }
 
 # ── args ─────────────────────────────────────────────────────────────────────
 
-_parse_args() {
+args_options() {
   _NEW_VERSION=""
-  local arg
-  for arg in "$@"; do
-    case "$arg" in
-      --dry-run) _DRY_RUN=true ;;
-      -h | --help)
-        _usage
-        return 1
-        ;;
-      -*)
-        printf 'Error: unknown option "%s"\n' "$arg" >&2
-        _usage
-        return 1
-        ;;
-      *)
-        if [[ -n $_NEW_VERSION ]]; then
-          _usage
-          return 1
-        fi
-        _NEW_VERSION="$arg"
-        ;;
-    esac
-  done
+  _DRY_RUN=false
 
-  if [[ -z $_NEW_VERSION ]]; then
+  args_init
+  args_flag DRY_RUN --dry-run
+  args_positional NEW_VERSION
+
+  if ! parse_args "$@"; then
+    printf 'Error: %s\n' "$ARGS_ERROR" >&2
     _usage
     return 1
   fi
 
-  if ! grep -qE "^${_SEMVER_RE}$" <<<"$_NEW_VERSION"; then
-    printf 'Error: "%s" is not a valid semver (expected X.Y.Z, no "v" prefix)\n' "$_NEW_VERSION" >&2
-    return 1
-  fi
+  _DRY_RUN="${OPTIONS[DRY_RUN]}"
+  _NEW_VERSION="${OPTIONS[NEW_VERSION]}"
 }
 
 # ── main ─────────────────────────────────────────────────────────────────────
 
 main() {
-  _parse_args "$@" || return 1
+  args_options "$@" || return 1
+
+  # help and a missing version both end with the usage and status 1
+  if [[ ${OPTIONS[SHOW_HELP]} == true || -z $_NEW_VERSION ]]; then
+    _usage
+    return 1
+  fi
+
+  if ! grep -qE "^${_SEMVER_RE}$" <<< "$_NEW_VERSION"; then
+    printf 'Error: "%s" is not a valid semver (expected X.Y.Z, no "v" prefix)\n' "$_NEW_VERSION" >&2
+    return 1
+  fi
 
   cd "$PROJECT_ROOT" || return 1
 
@@ -160,5 +157,7 @@ main() {
   printf 'NOTE: .github/workflows/actions.lock is not updated. Run "gh actions-lock" after tag v%s exists.\n' "$_NEW_VERSION"
 }
 
-main "$@"
-exit $?
+# Skip execution when this script is sourced
+if [[ ${BASH_SOURCE[0]} == "${0}" ]]; then
+  main "$@"
+fi

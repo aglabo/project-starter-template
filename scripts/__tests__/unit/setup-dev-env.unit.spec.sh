@@ -131,4 +131,34 @@ Describe 'setup-dev-env.sh'
       End
     End
   End
+
+  Describe 'T-SCR-AOS: args_options()'
+    Describe 'When: Normal cases'
+      It '[Normal] T-SCR-AOS-01: stores the first positional argument as SHELLSPEC_DIR'
+        When call args_options "tools/spec" "extra"
+        The value "${OPTIONS[SHELLSPEC_DIR]}" should eq "tools/spec"
+        The status should be success
+      End
+
+      It '[Normal] T-SCR-AOS-02: leaves SHELLSPEC_DIR empty without arguments'
+        When call args_options
+        The value "${OPTIONS[SHELLSPEC_DIR]}" should eq ""
+        The status should be success
+      End
+
+      It '[Normal] T-SCR-AOS-03: prints the help from main with -h'
+        When call main -h
+        The output should include "Usage:"
+        The status should be success
+      End
+    End
+
+    Describe 'When: Error cases'
+      It '[Error] T-SCR-AOS-04: rejects an unknown option'
+        When call args_options --unknown
+        The error should include "Unknown option: --unknown"
+        The status should eq 1
+      End
+    End
+  End
 End

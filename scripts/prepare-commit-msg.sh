@@ -68,6 +68,10 @@ readonly REPO_ROOT
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 
+_AGLA_LIB_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/libs"
+# shellcheck source=scripts/libs/args.lib.sh
+. "${_AGLA_LIB_DIR}/args.lib.sh"
+
 # ============================================================================
 # Script Configuration
 # ============================================================================
@@ -145,59 +149,38 @@ EOF
 }
 
 ##
-# @description Parse command-line options and set configuration
+# @description Parse command-line arguments and set configuration
 # @arg $@ string Command-line arguments to parse
 # @option --output FILE|-o FILE Write commit message to FILE instead of stdout
-# @option --model MODEL Specify AI model name (default: gpt-6-luna)
-# @option -h|--help Display usage information
+# @option --model MODEL Specify AI model name
+# @option -h|--help Set OPTIONS[SHOW_HELP] (handled by the caller)
 # @arg $1 string When symlinked as a git hook: commit message file (used as output file)
 # @arg $2 string When symlinked as a git hook: message source (ignored)
 # @arg $3 string When symlinked as a git hook: commit SHA (ignored)
 # @example
-#   parse_options "$@"
-#   parse_options --model claude-sonnet-4-5 --output .git/COMMIT_EDITMSG
-#   parse_options .git/COMMIT_EDITMSG message   # git hook invocation
+#   args_options "$@"
+#   args_options --model claude-sonnet-4-5 --output .git/COMMIT_EDITMSG
+#   args_options .git/COMMIT_EDITMSG message   # git hook invocation
 # @exitcode 0 If parsing succeeds
 # @exitcode 1 If unknown option provided or required argument missing
 # @global OUTPUT_FILE
 # @global AI_MODEL
-parse_options() {
-  while [[ $# -gt 0 ]]; do
-    case $1 in
-      --output | -o)
-        if [[ -z ${2:-} ]]; then
-          echo "Error: --output requires an argument" >&2
-          exit 1
-        fi
-        OUTPUT_FILE="$2"
-        shift 2
-        ;;
-      --model)
-        if [[ -z ${2:-} ]]; then
-          echo "Error: --model requires an argument" >&2
-          exit 1
-        fi
-        AI_MODEL="$2"
-        shift 2
-        ;;
-      --help | -h)
-        display_help
-        exit 0
-        ;;
-      -*)
-        echo "Error: Unknown option: $1" >&2
-        exit 1
-        ;;
-      *)
-        # Git hook interface: $1 = commit message file, $2 = message source, $3 = SHA.
-        # Take the first positional as the output file, drop the remaining metadata.
-        if [[ -z $OUTPUT_FILE ]]; then
-          OUTPUT_FILE="$1"
-        fi
-        shift
-        ;;
-    esac
-  done
+args_options() {
+  args_init
+  args_value OUTPUT "" --output -o
+  args_value MODEL "$AI_MODEL" --model
+  # Git hook interface: $1 = commit message file, $2 = message source, $3 = SHA
+  args_positional HOOK_FILE HOOK_SOURCE HOOK_SHA
+  args_rest # extra arguments are ignored
+
+  if ! parse_args "$@"; then
+    echo "Error: ${ARGS_ERROR}" >&2
+    return 1
+  fi
+
+  # --output wins over the message file passed by git
+  OUTPUT_FILE="${OPTIONS[OUTPUT]:-${OPTIONS[HOOK_FILE]:-$OUTPUT_FILE}}"
+  AI_MODEL="${OPTIONS[MODEL]}"
 }
 
 ##
@@ -370,7 +353,7 @@ generate_commit_message() {
   # Extract the commit message from AI response
   # Skip context output and extract only the message between markers
   local after_diff
-  if grep -q "^===== END DIFF =====$" <<<"$full_output"; then
+  if grep -q "^===== END DIFF =====$" <<< "$full_output"; then
     after_diff=$(echo "$full_output" | sed -n '/^===== END DIFF =====$/,$p' | sed '1d')
   else
     after_diff="$full_output"
@@ -381,7 +364,7 @@ generate_commit_message() {
   # Format 1: Try extracting from standard markers (traditional format)
   # Also handles backtick-wrapped markers: `=== commit header ===`
   # shellcheck disable=SC2016
-  if grep -qE '^`?=== commit header ===`?' <<<"$after_diff"; then
+  if grep -qE '^`?=== commit header ===`?' <<< "$after_diff"; then
     # shellcheck disable=SC2016
     extracted_msg=$(echo "$after_diff" \
       | sed -n '/^`\?=== commit header ===`\?/,/^`\?=== commit footer ===`\?/p' \
@@ -390,7 +373,7 @@ generate_commit_message() {
 
   # Format 2: If not found, try markdown code blocks (```text, ```yaml, or plain ```)
   # shellcheck disable=SC2016
-  if [[ -z $extracted_msg ]] && grep -qE '^```(text|yaml)?$' <<<"$after_diff"; then
+  if [[ -z $extracted_msg ]] && grep -qE '^```(text|yaml)?$' <<< "$after_diff"; then
     extracted_msg=$(echo "$after_diff" \
       | sed -nE '/^```(text|yaml)?$/,/^```$/p' \
       | sed '1d;$d')
@@ -440,7 +423,12 @@ if [[ ${BASH_SOURCE[0]} == "${0}" ]]; then
   cd "$REPO_ROOT"
 
   # Parse command-line options
-  parse_options "$@"
+  args_options "$@" || exit 1
+
+  if [[ ${OPTIONS[SHOW_HELP]} == true ]]; then
+    display_help
+    exit 0
+  fi
 
   # Check for existing message in Git buffer mode
   # Skip generation if commit message was previously generated
