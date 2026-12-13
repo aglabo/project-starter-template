@@ -73,6 +73,10 @@ description: テストコードのテスト ID (`T-<scope>-<target>-NN`) が使�
 
 | 略語   | 対象                                          |
 | ------ | --------------------------------------------- |
+| `AOB`  | `bump-version.sh` `args_options()`            |
+| `AOG`  | `greeting.sh` `args_options()`                |
+| `AOP`  | `prepare-commit-msg.sh` `args_options()`      |
+| `AOS`  | `setup-dev-env.sh` `args_options()`           |
 | `GMC`  | `prepare-commit-msg.sh` `get_model_command()` |
 | `GRT`  | `greeting.sh` `greeting()`                    |
 | `IATI` | `setup-dev-env.sh` `is_agla_tool_installed()` |
