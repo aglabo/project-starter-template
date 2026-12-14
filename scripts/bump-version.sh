@@ -60,9 +60,10 @@ _apply() {
 }
 
 # package.json: replace only the first top-level "version" (not dependency entries)
+# The range ends at the first "version" key, so a later one is never reached
 # shellcheck disable=SC2329 # invoked indirectly via _apply
 _bump_json() {
-  sed -i -E "0,/\"version\": \"${_SEMVER_RE}\"/s//\"version\": \"$2\"/" "$1"
+  sed -i -E "0,/\"version\":/s/\"version\": \"${_SEMVER_RE}\"/\"version\": \"$2\"/" "$1"
 }
 
 # Header comment: replace "# @version : OLD", or insert it right after the "# @(#)" line
@@ -86,7 +87,7 @@ _first_semver() { grep -oE "$_SEMVER_RE" | head -n1 || true; }
 
 # ── args ─────────────────────────────────────────────────────────────────────
 
-args_options() {
+_parse_args() {
   _NEW_VERSION=""
   _DRY_RUN=false
 
@@ -102,12 +103,6 @@ args_options() {
 
   _DRY_RUN="${OPTIONS[DRY_RUN]}"
   _NEW_VERSION="${OPTIONS[NEW_VERSION]}"
-}
-
-# ── main ─────────────────────────────────────────────────────────────────────
-
-main() {
-  args_options "$@" || return 1
 
   # help and a missing version both end with the usage and status 1
   if [[ ${OPTIONS[SHOW_HELP]} == true || -z $_NEW_VERSION ]]; then
@@ -115,10 +110,17 @@ main() {
     return 1
   fi
 
-  if ! grep -qE "^${_SEMVER_RE}$" <<< "$_NEW_VERSION"; then
+  # match the whole string; a line-based match would accept "1.0.0\nfoo"
+  if [[ ! $_NEW_VERSION =~ ^${_SEMVER_RE}$ ]]; then
     printf 'Error: "%s" is not a valid semver (expected X.Y.Z, no "v" prefix)\n' "$_NEW_VERSION" >&2
     return 1
   fi
+}
+
+# ── main ─────────────────────────────────────────────────────────────────────
+
+main() {
+  _parse_args "$@" || return 1
 
   cd "$PROJECT_ROOT" || return 1
 
@@ -128,8 +130,13 @@ main() {
 
   printf '\n[package.json]\n'
   if [[ -f package.json ]]; then
-    old=$({ grep -m1 '"version"' package.json || true; } | _first_semver)
-    _apply "package.json" "package.json" "$old" _bump_json
+    old=$({ grep -m1 '"version"' package.json || true; } | { grep -oE "\"version\": \"${_SEMVER_RE}\"" || true; } | _first_semver)
+    # nothing to replace when the version is missing or is not plain X.Y.Z
+    if [[ -z $old ]]; then
+      _skipped "package.json" "package.json"
+    else
+      _apply "package.json" "package.json" "$old" _bump_json
+    fi
   fi
 
   printf '\n[header @version]\n'
@@ -148,7 +155,7 @@ main() {
     [[ -f $f ]] || continue
     grep -qE "uses: *aglabo/ci-platform/" "$f" || continue
     # First ref that differs from the new version (a file may mix versions)
-    old=$(grep -E "uses: *aglabo/ci-platform/" "$f" | grep -oE "@v${_SEMVER_RE}" | { grep -oE "$_SEMVER_RE" || true; } | { grep -vxF "$_NEW_VERSION" || true; } | head -n1)
+    old=$(grep -E "uses: *aglabo/ci-platform/" "$f" | { grep -oE "@v${_SEMVER_RE}" || true; } | { grep -oE "$_SEMVER_RE" || true; } | { grep -vxF "$_NEW_VERSION" || true; } | head -n1)
     old="${old:-$_NEW_VERSION}"
     _apply "uses ref" "$f" "$old" _bump_uses_ref
   done
