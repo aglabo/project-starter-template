@@ -69,7 +69,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 
 _AGLA_LIB_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/libs"
-# shellcheck source=scripts/libs/args.lib.sh
+# shellcheck source=libs/args.lib.sh disable=SC1091
 . "${_AGLA_LIB_DIR}/args.lib.sh"
 
 # ============================================================================
@@ -126,7 +126,7 @@ Arguments:
 
 Options:
   --output FILE, -o FILE      Write commit message to FILE instead of stdout
-  --model MODEL               AI model name (default: gpt-6-luna)
+  --model MODEL               AI model name (default: ${DEFAULT_AI_MODEL})
                               Supported: gpt-*, o1-*, claude-*, haiku, sonnet, opus, fable,
                               copilot/<model>, <provider>/<model> (OpenCode)
   -h, --help                  Show this help message
@@ -158,14 +158,14 @@ EOF
 # @arg $2 string When symlinked as a git hook: message source (ignored)
 # @arg $3 string When symlinked as a git hook: commit SHA (ignored)
 # @example
-#   args_options "$@"
-#   args_options --model claude-sonnet-4-5 --output .git/COMMIT_EDITMSG
-#   args_options .git/COMMIT_EDITMSG message   # git hook invocation
+#   _parse_args "$@"
+#   _parse_args --model claude-sonnet-4-5 --output .git/COMMIT_EDITMSG
+#   _parse_args .git/COMMIT_EDITMSG message   # git hook invocation
 # @exitcode 0 If parsing succeeds
 # @exitcode 1 If unknown option provided or required argument missing
 # @global OUTPUT_FILE
 # @global AI_MODEL
-args_options() {
+_parse_args() {
   args_init
   args_value OUTPUT "" --output -o
   args_value MODEL "$AI_MODEL" --model
@@ -244,7 +244,7 @@ make_context_block() {
 # - All model names validated before array creation
 # - Unknown models exit with error
 #
-# @arg $1 string AI model name (default: gpt-6-luna)
+# @arg $1 string AI model name (default: ${DEFAULT_AI_MODEL})
 # @return 0 If model is supported and AI_COMMAND is set
 # @return 1 If model is unsupported
 # @global AI_COMMAND Array populated with (command arg1 arg2 ...)
@@ -348,7 +348,9 @@ generate_commit_message() {
 
   local full_output
 
-  full_output=$(echo "$diff_output" | "${AI_COMMAND[@]}")
+  full_output=$(echo "$diff_output" | "${AI_COMMAND[@]}") || return 1
+  # a CRLF reply would miss the $-anchored patterns and leak CR into the message
+  full_output=${full_output//$'\r'/}
 
   # Extract the commit message from AI response
   # Skip context output and extract only the message between markers
@@ -366,17 +368,25 @@ generate_commit_message() {
   # shellcheck disable=SC2016
   if grep -qE '^`?=== commit header ===`?' <<< "$after_diff"; then
     # shellcheck disable=SC2016
-    extracted_msg=$(echo "$after_diff" \
-      | sed -n '/^`\?=== commit header ===`\?/,/^`\?=== commit footer ===`\?/p' \
-      | sed '1d;$d')
+    local marked_block
+    marked_block=$(echo "$after_diff" \
+      | sed -n '/^`\?=== commit header ===`\?/,/^`\?=== commit footer ===`\?/p')
+    # without the footer the reply is truncated; keep the message empty
+    if [[ ${marked_block##*$'\n'} =~ ^\`?===\ commit\ footer\ === ]]; then
+      extracted_msg=$(sed '1d;$d' <<< "$marked_block")
+    fi
   fi
 
   # Format 2: If not found, try markdown code blocks (```text, ```yaml, or plain ```)
   # shellcheck disable=SC2016
   if [[ -z $extracted_msg ]] && grep -qE '^```(text|yaml)?$' <<< "$after_diff"; then
-    extracted_msg=$(echo "$after_diff" \
-      | sed -nE '/^```(text|yaml)?$/,/^```$/p' \
-      | sed '1d;$d')
+    local fenced_block
+    fenced_block=$(echo "$after_diff" \
+      | sed -nE '/^```(text|yaml)?$/,/^```$/p')
+    # without the closing fence the reply is truncated; keep the message empty
+    if [[ ${fenced_block##*$'\n'} == '```' ]]; then
+      extracted_msg=$(sed '1d;$d' <<< "$fenced_block")
+    fi
   fi
 
   # If still not found, report error
@@ -423,7 +433,7 @@ if [[ ${BASH_SOURCE[0]} == "${0}" ]]; then
   cd "$REPO_ROOT"
 
   # Parse command-line options
-  args_options "$@" || exit 1
+  _parse_args "$@" || exit 1
 
   if [[ ${OPTIONS[SHOW_HELP]} == true ]]; then
     display_help

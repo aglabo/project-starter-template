@@ -10,7 +10,7 @@
 set -euo pipefail
 
 _AGLA_LIB_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/libs"
-# shellcheck source=scripts/libs/args.lib.sh
+# shellcheck source=libs/args.lib.sh disable=SC1091
 . "${_AGLA_LIB_DIR}/args.lib.sh"
 
 ##
@@ -31,7 +31,7 @@ EOF
 # @stderr Error message on an invalid argument
 # @return 0 On success
 # @return 1 On an invalid argument
-args_options() {
+_parse_args() {
   args_init
   args_positional SHELLSPEC_DIR
   args_rest # extra arguments are ignored
@@ -234,7 +234,7 @@ setup_agla_tool() {
 # @return 0 If every setup step succeeded or was skipped
 # @return 1 If any setup step failed
 main() {
-  args_options "$@" || return 1
+  _parse_args "$@" || return 1
 
   if [[ ${OPTIONS[SHOW_HELP]} == true ]]; then
     display_help
