@@ -44,7 +44,7 @@ description: テストコードのテスト ID (`T-<scope>-<target>-NN`) が使�
 | `ISG` | `is_spec_glob()`       |
 | `ITT` | `is_test_type()`       |
 | `MRS` | `main()`               |
-| `PO`  | `parse_options()`      |
+| `PO`  | `_parse_args()`        |
 | `RSF` | `resolve_spec_files()` |
 
 ## LIB
@@ -64,6 +64,8 @@ description: テストコードのテスト ID (`T-<scope>-<target>-NN`) が使�
 | `IWA`  | `wsl.lib.sh` `is_wsl_available()`           |
 | `IWH`  | `wsl.lib.sh` `is_windows_host()`            |
 | `NP`   | `get-filelist.lib.sh` `normalize_path()`    |
+| `PAEO` | `args.lib.sh` `parse_args()` の `--`        |
+| `PAPT` | `args.lib.sh` `parse_args()` の素通し       |
 | `RC`   | `utils.lib.sh` `resolve_global_configdir()` |
 | `RCF`  | `utils.lib.sh` `resolve_config_file()`      |
 
