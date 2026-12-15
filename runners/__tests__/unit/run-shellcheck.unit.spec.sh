@@ -177,6 +177,29 @@ Describe 'T-RUN-MSC: run-shellcheck.sh main()'
       The stderr should include "Unknown option: --bogus"
       The contents of file "${_STUB_LOG}" should equal ""
     End
+
+    It "[Error] T-RUN-MSC-20: --rcfile without a value -> returns 1, shellcheck not called"
+      When call main --rcfile
+      The status should equal 1
+      The stderr should equal "--rcfile requires a value"
+      The contents of file "${_STUB_LOG}" should equal ""
+    End
+  End
+
+  Describe 'When: Argument forms'
+    It "[Normal] T-RUN-MSC-21: --rcfile=<file> after a path -> --rcfile=<file>"
+      _make_files "a.sh"
+      When call main "${_TEST_DIR}/a.sh" --rcfile=/custom/rc
+      The status should equal 0
+      The line 1 of contents of file "${_STUB_LOG}" should equal "--rcfile=/custom/rc"
+    End
+
+    It "[Normal] T-RUN-MSC-22: -h -> prints usage, returns 0, shellcheck not called"
+      When call main -h
+      The status should equal 0
+      The stderr should start with "Usage: run-shellcheck.sh"
+      The contents of file "${_STUB_LOG}" should equal ""
+    End
   End
 
   # .sh files at the boundary of the exclusion patterns: node_modules/.tools are pruned only in directory scans,

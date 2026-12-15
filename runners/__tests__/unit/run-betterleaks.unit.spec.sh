@@ -199,5 +199,12 @@ Describe 'T-RUN-MBL: run-betterleaks.sh main()'
       The lines of contents of file "${_STUB_LOG}" should equal 7
       The line 7 of contents of file "${_STUB_LOG}" should end with "--remotes=origin"
     End
+
+    It "[Edge] T-RUN-MBL-15: main --outgoing origin --staged -> --staged takes priority"
+      _create_local_config
+      When call main --outgoing origin --staged
+      The status should equal 0
+      The line 3 of contents of file "${_STUB_LOG}" should equal "--staged"
+    End
   End
 End
