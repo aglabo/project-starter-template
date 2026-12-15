@@ -43,18 +43,17 @@ _global_configdir_candidates() {
 # @exitcode 1 Config directory not found
 #
 resolve_global_configdir() {
-  local __candidate
-  local -a __cand_list=()
+  local __candidate __found=''
 
-  # Read every candidate first: returning early while the producer is still writing causes "Broken pipe"
-  mapfile -t __cand_list < <(_global_configdir_candidates)
-  for __candidate in ${__cand_list[@]+"${__cand_list[@]}"}; do
-    if [[ -d $__candidate ]]; then
-      echo "$__candidate"
-      return 0
+  # Read every candidate (no early return) so the producer never hits a closed pipe (EPIPE)
+  while IFS= read -r __candidate; do
+    if [[ -z $__found && -d $__candidate ]]; then
+      __found=$__candidate
     fi
-  done
-  return 1
+  done < <(_global_configdir_candidates)
+
+  [[ -n $__found ]] || return 1
+  echo "$__found"
 }
 
 #
@@ -73,24 +72,29 @@ resolve_config_file() {
   local __global_relpath="$1"
   local __local_config="${PROJECT_ROOT}/$2"
   local __candidate
-  local -a __cand_list=()
   local __status=1
+  local __found=''
 
   if [[ -f $__local_config ]]; then
     echo "$__local_config"
     return 0
   fi
 
-  # Read every candidate first: returning early while the producer is still writing causes "Broken pipe"
-  mapfile -t __cand_list < <(_global_configdir_candidates)
-  for __candidate in ${__cand_list[@]+"${__cand_list[@]}"}; do
+  # Read every candidate (no early return) so the producer never hits a closed pipe (EPIPE)
+  while IFS= read -r __candidate; do
+    [[ -z $__found ]] || continue
     [[ -d $__candidate ]] || continue
     if [[ -f "${__candidate}/${__global_relpath}" ]]; then
-      echo "${__candidate}/${__global_relpath}"
-      return 0
+      __found="${__candidate}/${__global_relpath}"
+      continue
     fi
     __status=2
-  done
+  done < <(_global_configdir_candidates)
+
+  if [[ -n $__found ]]; then
+    echo "$__found"
+    return 0
+  fi
   return "$__status"
 }
 
