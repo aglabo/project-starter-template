@@ -43,15 +43,17 @@ _global_configdir_candidates() {
 # @exitcode 1 Config directory not found
 #
 resolve_global_configdir() {
-  local __candidate
+  local __candidate __found=''
 
+  # Read every candidate (no early return) so the producer never hits a closed pipe (EPIPE)
   while IFS= read -r __candidate; do
-    if [[ -d $__candidate ]]; then
-      echo "$__candidate"
-      return 0
+    if [[ -z $__found && -d $__candidate ]]; then
+      __found=$__candidate
     fi
   done < <(_global_configdir_candidates)
-  return 1
+
+  [[ -n $__found ]] || return 1
+  echo "$__found"
 }
 
 #
@@ -71,20 +73,28 @@ resolve_config_file() {
   local __local_config="${PROJECT_ROOT}/$2"
   local __candidate
   local __status=1
+  local __found=''
 
   if [[ -f $__local_config ]]; then
     echo "$__local_config"
     return 0
   fi
 
+  # Read every candidate (no early return) so the producer never hits a closed pipe (EPIPE)
   while IFS= read -r __candidate; do
+    [[ -z $__found ]] || continue
     [[ -d $__candidate ]] || continue
     if [[ -f "${__candidate}/${__global_relpath}" ]]; then
-      echo "${__candidate}/${__global_relpath}"
-      return 0
+      __found="${__candidate}/${__global_relpath}"
+      continue
     fi
     __status=2
   done < <(_global_configdir_candidates)
+
+  if [[ -n $__found ]]; then
+    echo "$__found"
+    return 0
+  fi
   return "$__status"
 }
 
