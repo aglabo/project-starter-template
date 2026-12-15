@@ -279,31 +279,39 @@ Describe 'get_spec_files()'
   End
 End
 
-Describe 'T-EXE-PO: parse_options()'
+Describe 'T-EXE-PO: _parse_args()'
   Before 'SKIP_INTEGRATION_TESTS=1'
 
   Describe 'When: Normal cases'
     It '[Normal] T-EXE-PO-01: removes --integration and sets SKIP_INTEGRATION_TESTS=0'
-      When call parse_options 'unit' '--integration'
+      When call _parse_args 'unit' '--integration'
       The value "${PARSED_ARGS[*]}" should equal 'unit'
       The variable SKIP_INTEGRATION_TESTS should equal '0'
     End
 
     It '[Normal] T-EXE-PO-02: removes leading --integration flag'
-      When call parse_options '--integration' 'unit'
+      When call _parse_args '--integration' 'unit'
       The value "${PARSED_ARGS[*]}" should equal 'unit'
     End
 
     It '[Normal] T-EXE-PO-03: passes --focus through unchanged'
-      When call parse_options 'unit' '--focus'
+      When call _parse_args 'unit' '--focus'
       The value "${PARSED_ARGS[*]}" should include 'unit'
       The value "${PARSED_ARGS[*]}" should include '--focus'
     End
   End
 
+  Describe 'When: Error cases'
+    It '[Error] T-EXE-PO-05: reports --integration=<value> and returns 1'
+      When call _parse_args 'unit' '--integration=1'
+      The status should equal 1
+      The stderr should equal 'Error: --integration does not take a value'
+    End
+  End
+
   Describe 'When: Edge cases'
     It '[Edge] T-EXE-PO-04: leaves PARSED_ARGS empty for no arguments'
-      When call parse_options
+      When call _parse_args
       The value "${#PARSED_ARGS[@]}" should equal '0'
     End
   End
@@ -523,7 +531,7 @@ Describe 'T-EXE-MRS: main()'
 
     # If main() sets SKIP_INTEGRATION_TESTS inside a subshell, ShellSpec receives
     # the default of 1 and integration tests are silently skipped.
-    # Unit tests of parse_options() / resolve_spec_files() do not take this path,
+    # Unit tests of _parse_args() / resolve_spec_files() do not take this path,
     # so verify here the value the ShellSpec process actually received
     It '[Normal] T-EXE-MRS-04: hands SKIP_INTEGRATION_TESTS=0 to ShellSpec for --integration'
       When run env SHELLSPEC="$_MODE_STUB" bash "$SCRIPT" 'foo.spec.sh' '--integration'
