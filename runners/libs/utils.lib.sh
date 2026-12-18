@@ -43,17 +43,18 @@ _global_configdir_candidates() {
 # @exitcode 1 Config directory not found
 #
 resolve_global_configdir() {
-  local __candidate __found=''
+  local __candidate
+  local -a __candidate_list=()
 
-  # Read every candidate (no early return) so the producer never hits a closed pipe (EPIPE)
-  while IFS= read -r __candidate; do
-    if [[ -z $__found && -d $__candidate ]]; then
-      __found=$__candidate
+  # Read every candidate first: returning early while the producer is still writing causes "Broken pipe"
+  mapfile -t __candidate_list < <(_global_configdir_candidates)
+  for __candidate in ${__candidate_list[@]+"${__candidate_list[@]}"}; do
+    if [[ -d $__candidate ]]; then
+      echo "$__candidate"
+      return 0
     fi
-  done < <(_global_configdir_candidates)
-
-  [[ -n $__found ]] || return 1
-  echo "$__found"
+  done
+  return 1
 }
 
 #
@@ -72,30 +73,42 @@ resolve_config_file() {
   local __global_relpath="$1"
   local __local_config="${PROJECT_ROOT}/$2"
   local __candidate
+  local -a __candidate_list=()
   local __status=1
-  local __found=''
 
   if [[ -f $__local_config ]]; then
     echo "$__local_config"
     return 0
   fi
 
-  # Read every candidate (no early return) so the producer never hits a closed pipe (EPIPE)
-  while IFS= read -r __candidate; do
-    [[ -z $__found ]] || continue
+  # Read every candidate first: returning early while the producer is still writing causes "Broken pipe"
+  mapfile -t __candidate_list < <(_global_configdir_candidates)
+  for __candidate in ${__candidate_list[@]+"${__candidate_list[@]}"}; do
     [[ -d $__candidate ]] || continue
     if [[ -f "${__candidate}/${__global_relpath}" ]]; then
-      __found="${__candidate}/${__global_relpath}"
-      continue
+      echo "${__candidate}/${__global_relpath}"
+      return 0
     fi
     __status=2
-  done < <(_global_configdir_candidates)
-
-  if [[ -n $__found ]]; then
-    echo "$__found"
-    return 0
-  fi
+  done
   return "$__status"
+}
+
+#
+# @description Resolve a tool config file like resolve_config_file(), and report when there is none
+# @arg $1 string Config file path relative to the global config directory
+# @arg $2 string Local config file path relative to PROJECT_ROOT
+# @stdout Path to the config file; nothing when no file is found
+# @stderr "Error: <not-found message>" when no config file is found
+# @exitcode 0 Config file found
+# @exitcode 78 (EXIT_CONFIG_NOT_FOUND) Config file not found
+#
+require_config_file() {
+  local __status=0
+  resolve_config_file "$1" "$2" || __status=$?
+  [[ $__status == 0 ]] && return 0
+  echo "Error: $(format_config_not_found "$__status" "$1" "$2")" >&2
+  return "$EXIT_CONFIG_NOT_FOUND"
 }
 
 #
