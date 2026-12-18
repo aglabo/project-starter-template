@@ -100,7 +100,7 @@ _set_no_wsl_flag() {
 # @return 0 always
 # @sideeffect Defines the uname, run_local, exec_in_wsl, is_wsl_available and
 #             find_missing_wsl_commands shell functions
-# @sideeffect Unsets SHELLSPEC_NO_WSL
+# @sideeffect Removes variable SHELLSPEC_NO_WSL
 #
 _setup_route_stubs() {
   local __wsl_state="$1"
@@ -136,7 +136,7 @@ _setup_route_stubs() {
 # @arg $2 string OS name the uname stub prints
 # @return 0 always
 # @sideeffect Defines the same shell functions as _setup_route_stubs()
-# @sideeffect Unsets SHELLSPEC_NO_WSL
+# @sideeffect Removes variable SHELLSPEC_NO_WSL
 #
 _setup_failing_route_stubs() {
   _setup_route_stubs "$1" "${2:-}"
@@ -155,7 +155,7 @@ _setup_failing_route_stubs() {
 # @arg $3 string Missing command names, one per line (defaults to _MISSING_COMMAND)
 # @return 0 always
 # @sideeffect Defines the same shell functions as _setup_route_stubs()
-# @sideeffect Unsets SHELLSPEC_NO_WSL
+# @sideeffect Removes variable SHELLSPEC_NO_WSL
 #
 _setup_missing_commands_stubs() {
   _setup_route_stubs "$1" "${2:-}"
@@ -168,7 +168,7 @@ _setup_missing_commands_stubs() {
 # @description Removes the shell functions replaced by _setup_route_stubs()
 # @arg none
 # @return 0 always
-# @sideeffect Undefines the uname, run_local, exec_in_wsl, is_wsl_available and
+# @sideeffect Removes the uname, run_local, exec_in_wsl, is_wsl_available and
 #             find_missing_wsl_commands shell functions
 #
 _teardown_route_stubs() {

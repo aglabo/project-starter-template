@@ -295,4 +295,54 @@ Describe 'utils.lib.sh'
       End
     End
   End
+
+  #
+  # Resolve a config file for a runner. Unlike resolve_config_file(), a miss is reported
+  # on stderr here and every miss maps to EXIT_CONFIG_NOT_FOUND
+  #
+  Describe 'T-LIB-RQ: require_config_file()'
+    Before '_setup_resolve_config_file_fixture'
+
+    Describe 'When: Normal cases'
+      It '[Normal] T-LIB-RQ-01: prints the local config and writes nothing to stderr'
+        export PROJECT_ROOT="$_RCF_PROJECT_WITH_LOCAL"
+        export XDG_CONFIG_HOME="$_RCF_XDG_WITH_FILE"
+        When call require_config_file "$_RCF_GLOBAL_RELPATH" "$_RCF_LOCAL_RELPATH"
+        The output should equal "${_RCF_PROJECT_WITH_LOCAL}/${_RCF_LOCAL_RELPATH}"
+        The stderr should be blank
+        The status should be success
+      End
+
+      It '[Normal] T-LIB-RQ-02: prints the global config when the local config is absent'
+        export PROJECT_ROOT="$_RCF_PROJECT_WITHOUT_LOCAL"
+        export XDG_CONFIG_HOME="$_RCF_XDG_WITH_FILE"
+        When call require_config_file "$_RCF_GLOBAL_RELPATH" "$_RCF_LOCAL_RELPATH"
+        The output should equal "${_RCF_XDG_WITH_FILE}/global-configs/${_RCF_GLOBAL_RELPATH}"
+        The stderr should be blank
+        The status should be success
+      End
+    End
+
+    Describe 'When: Error cases'
+      It '[Error] T-LIB-RQ-03: returns 78 and reports the directory candidates when no global config directory exists'
+        export PROJECT_ROOT="$_RCF_PROJECT_WITHOUT_LOCAL"
+        export XDG_CONFIG_HOME="$_RCF_MISSING_DIR"
+        export HOME="$_RCF_HOME_WITHOUT_CONFIG"
+        When call require_config_file "$_RCF_GLOBAL_RELPATH" "$_RCF_LOCAL_RELPATH"
+        The output should equal ""
+        The stderr should equal "Error: config file not found: ${_RCF_PROJECT_WITHOUT_LOCAL}/${_RCF_LOCAL_RELPATH} (local), no global-configs directory: ${_RCF_MISSING_DIR}/global-configs, ${_RCF_HOME_WITHOUT_CONFIG}/.config/global-configs (global)"
+        The status should equal 78
+      End
+
+      It '[Error] T-LIB-RQ-04: returns 78 and reports the file candidates when a global config directory lacks the file'
+        export PROJECT_ROOT="$_RCF_PROJECT_WITHOUT_LOCAL"
+        export XDG_CONFIG_HOME="$_RCF_XDG_WITHOUT_FILE"
+        export HOME="$_RCF_HOME_WITHOUT_CONFIG"
+        When call require_config_file "$_RCF_GLOBAL_RELPATH" "$_RCF_LOCAL_RELPATH"
+        The output should equal ""
+        The stderr should equal "Error: config file not found: ${_RCF_PROJECT_WITHOUT_LOCAL}/${_RCF_LOCAL_RELPATH} (local), ${_RCF_XDG_WITHOUT_FILE}/global-configs/${_RCF_GLOBAL_RELPATH}, ${_RCF_HOME_WITHOUT_CONFIG}/.config/global-configs/${_RCF_GLOBAL_RELPATH} (global)"
+        The status should equal 78
+      End
+    End
+  End
 End

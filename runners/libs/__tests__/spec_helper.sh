@@ -103,7 +103,7 @@ setup_temp_specs() {
 #              itself is deliberately left on disk so the next example reuses it;
 #              it lives under SHELLSPEC_TMPBASE, which ShellSpec's runner cleanup()
 #              removes wholesale when the run ends, so nothing leaks.
-# @sideeffect Unsets TEMP_DIR
+# @sideeffect Removes variable TEMP_DIR
 # @sideeffect Restores SPEC_SEARCH_ROOT from ORIG_SPEC_SEARCH_ROOT
 #
 teardown_temp_specs() {

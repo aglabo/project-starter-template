@@ -50,7 +50,7 @@
 ## Project general directories, configs, scripts
 # config files
 !configs/
-!configs/**
+!configs/**/
 !configs/**/*.json
 !configs/**/*.yml
 !configs/**/*.yaml
@@ -66,13 +66,13 @@
 ## Scripts
 # runners (for pnpm scripts)
 !/runners
-!/runners/**
+!/runners/**/
 !/runners/**/*.sh
 !/runners/**/*.ts
 
 # scripts (develop environment, ...)
 !/scripts
-!/scripts/**
+!/scripts/**/
 !/scripts/**/*.sh
 !/scripts/**/*.ts
 
@@ -109,11 +109,6 @@
 !.vscode/cspell*/**/
 !.vscode/cspell*/**/*.dic
 
-# Allow settings
-!**/settings.json
-**/*.local.*
-
-
 ## ----------------------------------------------------------------
 ##   Project Specific
 
@@ -123,7 +118,7 @@
 
 ## ---------------------------------------------------------------
 ##   Allow settings/ignore
-## ---------------------------------------------------------------
+
 
 # Allow settings
 !**/settings.json
@@ -176,21 +171,18 @@ thumbs.db
 **/*api-key*
 **/*api_key*
 
-#   temporary directories
+# temporary directories
 **/temp
 **/tmp
 
-#   node
+# node
 **/node_modules/
 **/dist/
 **/.pnpm-store/
 
 # Beads / Dolt files (added by bd init)
-!beads/
-!beads/**/SKILL.md
-
-.dolt/
-*.db
-.beads-credential-key
-.beads/proxieddb/
-*.gate.lock*
+!.beads/
+!.beads/**/
+!.beads/config.yaml
+!.beads/issues.jsonl
+!.beads/**/SKILL.md
