@@ -1,4 +1,4 @@
-# src: configs/betterleaks.toml
+# src: global-configs/betterleaks.toml
 # @(#) : betterleaks configuration
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
@@ -8,8 +8,7 @@
 
 title = "BetterLeaks config"
 
-minVersion = "v8.25.0" #  gitleaks min version
-betterleaksMinVersion = "v1.0.0"
+minVersion = "2.0.0"
 
 # use betterleaks built-in rules (a config without rules detects nothing)
 [extend]
