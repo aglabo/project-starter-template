@@ -337,6 +337,16 @@ _list_candidates() {
 }
 
 #
+# @description Test whether an argument is a glob for rg: besides * and ?, rg -g expands {} and [].
+#   is_glob_pattern is not widened, because compgen -G (spec globs) does not expand braces.
+# @arg $1 string Argument to test
+# @exitcode 0 if the argument contains *, ?, [ or {, 1 otherwise
+#
+_is_rg_glob() {
+  is_glob_pattern "$1" || [[ $1 == *'['* || $1 == *'{'* ]]
+}
+
+#
 # @description List the files named by a glob or directory, without the gitignored ones.
 #   An rg -g glob overrides .gitignore, so the matches are intersected with a listing made without one.
 # @arg $1 string Directory (its *.md files, recursively) or glob, relative to the working directory
@@ -347,7 +357,7 @@ _list_candidates() {
 #
 _list_unignored() {
   local __matched __plain __rc=0
-  if [[ ! -e $1 ]] && ! is_glob_pattern "$1"; then
+  if [[ ! -e $1 ]] && ! _is_rg_glob "$1"; then
     printf 'Error: path not found: %s\n' "$1" >&2
     return 1
   fi
