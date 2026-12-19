@@ -17,17 +17,17 @@ cd "${SCRIPT_ROOT}/.."
 
 # load utility library
 # shellcheck source=runners/libs/utils.lib.sh
-. "${SCRIPT_ROOT}/libs/utils.lib.sh"
+. "${_AGLA_LIB_DIR}/utils.lib.sh"
 
 # load argument parser library
 # shellcheck source=runners/libs/args.lib.sh
-. "${SCRIPT_ROOT}/libs/args.lib.sh"
+. "${_AGLA_LIB_DIR}/args.lib.sh"
 
 # Config file path relative to the global config directory
 readonly CONFIG_GLOBAL_RELPATH='shellcheckrc'
 
-# Config file path relative to PROJECT_ROOT
-readonly CONFIG_LOCAL_RELPATH='configs/shellcheckrc'
+# Local config file paths relative to PROJECT_ROOT, in lookup order
+readonly -a CONFIG_LOCAL_PATHS=(shellcheckrc configs/shellcheckrc)
 
 # @description Print the usage to stderr
 _usage() {
@@ -89,12 +89,7 @@ main() {
     return 0
   fi
   if [[ -z $rcfile ]]; then
-    local status=0
-    rcfile="$(resolve_config_file "$CONFIG_GLOBAL_RELPATH" "$CONFIG_LOCAL_RELPATH")" || status=$?
-    if [[ $status -ne 0 ]]; then
-      echo "Error: $(format_config_not_found "$status" "$CONFIG_GLOBAL_RELPATH" "$CONFIG_LOCAL_RELPATH")" >&2
-      return "$EXIT_CONFIG_NOT_FOUND"
-    fi
+    rcfile="$(require_config_file "$CONFIG_GLOBAL_RELPATH" "${CONFIG_LOCAL_PATHS[@]}")" || return $?
   fi
   (shellcheck --rcfile="$rcfile" "${files[@]}")
 }

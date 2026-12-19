@@ -61,7 +61,7 @@ _setup_decoy_tree() {
 
 #
 # @description Remove the tree built by _setup_decoy_tree() and restore SPEC_SEARCH_ROOT
-# @sideeffect unsets _DECOY_ROOT
+# @sideeffect _DECOY_ROOT is unset
 #
 _teardown_decoy_tree() {
   # shellcheck disable=SC2034
@@ -93,7 +93,7 @@ _setup_node_modules_tree() {
 
 #
 # @description Remove the tree built by _setup_node_modules_tree() and restore SPEC_SEARCH_ROOT
-# @sideeffect unsets _NM_ROOT
+# @sideeffect _NM_ROOT is unset
 #
 _teardown_node_modules_tree() {
   # shellcheck disable=SC2034

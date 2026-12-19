@@ -115,7 +115,7 @@ Describe 'T-RUN-MSC: run-shellcheck.sh main()'
       _make_files "a.sh"
       When call main "${_TEST_DIR}/a.sh"
       The status should equal 78
-      The stderr should equal "Error: config file not found: ${_TEST_DIR}/configs/shellcheckrc (local), no global-configs directory: ${_TEST_DIR}/xdg/global-configs, ${_TEST_DIR}/home/.config/global-configs (global)"
+      The stderr should equal "Error: config file not found: ${_TEST_DIR}/shellcheckrc, ${_TEST_DIR}/configs/shellcheckrc, ${_TEST_DIR}/xdg/global-configs/shellcheckrc, ${_TEST_DIR}/home/.config/global-configs/shellcheckrc"
       The contents of file "${_STUB_LOG}" should equal ""
     End
   End

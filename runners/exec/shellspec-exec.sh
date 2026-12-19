@@ -16,7 +16,7 @@ set -euo pipefail
 
 # load argument parser library
 # shellcheck source=runners/libs/args.lib.sh
-. "${SCRIPT_ROOT}/../libs/args.lib.sh"
+. "${_AGLA_LIB_DIR}/args.lib.sh"
 
 SHELLSPEC="${SHELLSPEC:-${PROJECT_ROOT}/.tools/shellspec/shellspec}"
 
@@ -52,7 +52,7 @@ SKIP_INTEGRATION_TESTS="${SKIP_INTEGRATION_TESTS:-1}"
 SPEC_SEARCH_ROOT="${SPEC_SEARCH_ROOT:-${PROJECT_ROOT}}"
 
 # shellcheck source=runners/libs/get-filelist.lib.sh
-. "${SCRIPT_ROOT}/../libs/get-filelist.lib.sh"
+. "${_AGLA_LIB_DIR}/get-filelist.lib.sh"
 
 #
 # @description Check if argument is a valid test type
@@ -98,7 +98,7 @@ is_spec_glob() {
 expand_spec_glob() {
   local pattern="$1"
   local norm_pattern
-  norm_pattern=$(normalize_path "$pattern")
+  norm_pattern=$(to_slash_path "$pattern")
 
   local -a matches
   # Use compgen -G for glob expansion (handles no-match gracefully)
@@ -108,7 +108,7 @@ expand_spec_glob() {
 
   local f path
   for f in ${matches[@]+"${matches[@]}"}; do
-    path=$(normalize_path "$f")
+    path=$(to_slash_path "$f")
     # Slashes on both ends let the first and last elements match as whole elements
     [[ "/${path}/" == */node_modules/* ]] && continue
     printf '%s\n' "$path"
@@ -247,14 +247,14 @@ _drop_empty_mapfile() {
 #
 # @description Run ShellSpec with normalized path arguments
 # @arg $@ Spec file paths followed by ShellSpec options (options pass through
-#         normalize_path unchanged unless they contain backslashes)
+#         to_slash_path unchanged unless they contain backslashes)
 # @exitcode Exit code from ShellSpec
 #
 run_shellspec() {
   local -a normalized_args=()
   local arg
   for arg in "$@"; do
-    normalized_args+=("$(normalize_path "$arg")")
+    normalized_args+=("$(to_slash_path "$arg")")
   done
 
   # Run ShellSpec from project root using subshell

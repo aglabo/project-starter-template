@@ -17,21 +17,21 @@ set -euo pipefail
 
 # load utility library
 # shellcheck source=runners/libs/utils.lib.sh
-. "${SCRIPT_ROOT}/libs/utils.lib.sh"
+. "${_AGLA_LIB_DIR}/utils.lib.sh"
 
 # load argument parser library
 # shellcheck source=runners/libs/args.lib.sh
-. "${SCRIPT_ROOT}/libs/args.lib.sh"
+. "${_AGLA_LIB_DIR}/args.lib.sh"
 
 # load lint argument resolution (resolve_lint_filelist)
 # shellcheck source=runners/libs/get-filelist.lib.sh
-. "${SCRIPT_ROOT}/libs/get-filelist.lib.sh"
+. "${_AGLA_LIB_DIR}/get-filelist.lib.sh"
 
 # Config file path relative to the global config directory
 readonly CONFIG_GLOBAL_RELPATH='.markdownlint-cli2.yaml'
 
-# Config file path relative to PROJECT_ROOT
-readonly CONFIG_LOCAL_RELPATH='configs/.markdownlint-cli2.yaml'
+# Local config file paths relative to PROJECT_ROOT, in lookup order
+readonly -a CONFIG_LOCAL_PATHS=(.markdownlint-cli2.yaml configs/.markdownlint-cli2.yaml)
 
 # markdownlint-cli2 options whose value is the next argument (see `markdownlint --help`)
 readonly MARKDOWNLINT_VALUE_OPTIONS='--config --configPointer'
@@ -93,7 +93,7 @@ _native_path() {
 main() {
   _parse_args "$@"
   local configFile
-  configFile="$(require_config_file "$CONFIG_GLOBAL_RELPATH" "$CONFIG_LOCAL_RELPATH")" || return $?
+  configFile="$(require_config_file "$CONFIG_GLOBAL_RELPATH" "${CONFIG_LOCAL_PATHS[@]}")" || return $?
 
   _resolve_args ${ARGS_REST[@]+"${ARGS_REST[@]}"} || return 1
   local file

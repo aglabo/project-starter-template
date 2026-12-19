@@ -52,13 +52,13 @@ _use_global_config() {
 # Prints the betterleaks arguments expected in staged mode, one per line.
 # Arguments: $1 - config file path
 _staged_args() {
-  printf '%s\n' stdin --git-diff --config "$1" --no-banner --redact
+  printf '%s\n' stdin --git-diff --config "$1" --no-banner --redact --exit-code=1
 }
 
 # Prints the betterleaks arguments expected in outgoing mode, one per line.
 # Arguments: $1 - config file path
 _outgoing_args() {
-  printf '%s\n' git --commit-list-file=- --include=merges --config "$1" --no-banner --redact
+  printf '%s\n' git --commit-list-file=- --include=merges --config "$1" --no-banner --redact --exit-code=1
 }
 
 # Prints the git arguments expected in outgoing mode, one per line.
@@ -98,22 +98,9 @@ Describe 'T-RUN-MBL: run-betterleaks.sh main()'
   AfterEach '_cleanup_env'
 
   Describe 'When: Normal cases'
-    It "[Normal] T-RUN-MBL-01: no arguments -> filesystem --config <global> --no-banner --redact ."
+    It "[Normal] T-RUN-MBL-01: no arguments -> filesystem --config <global> --no-banner --redact --exit-code=1 ."
       _use_global_config
       When call main
-      The status should equal 0
-      The lines of contents of file "${_STUB_LOG}" should equal 6
-      The line 1 of contents of file "${_STUB_LOG}" should equal "filesystem"
-      The line 2 of contents of file "${_STUB_LOG}" should equal "--config"
-      The line 3 of contents of file "${_STUB_LOG}" should equal "${_TEST_DIR}/xdg/global-configs/betterleaks.toml"
-      The line 4 of contents of file "${_STUB_LOG}" should equal "--no-banner"
-      The line 5 of contents of file "${_STUB_LOG}" should equal "--redact"
-      The line 6 of contents of file "${_STUB_LOG}" should equal "."
-    End
-
-    It "[Normal] T-RUN-MBL-02: main a b -> one filesystem <options> a b"
-      _use_global_config
-      When call main a b
       The status should equal 0
       The lines of contents of file "${_STUB_LOG}" should equal 7
       The line 1 of contents of file "${_STUB_LOG}" should equal "filesystem"
@@ -121,8 +108,23 @@ Describe 'T-RUN-MBL: run-betterleaks.sh main()'
       The line 3 of contents of file "${_STUB_LOG}" should equal "${_TEST_DIR}/xdg/global-configs/betterleaks.toml"
       The line 4 of contents of file "${_STUB_LOG}" should equal "--no-banner"
       The line 5 of contents of file "${_STUB_LOG}" should equal "--redact"
-      The line 6 of contents of file "${_STUB_LOG}" should equal "a"
-      The line 7 of contents of file "${_STUB_LOG}" should equal "b"
+      The line 6 of contents of file "${_STUB_LOG}" should equal "--exit-code=1"
+      The line 7 of contents of file "${_STUB_LOG}" should equal "."
+    End
+
+    It "[Normal] T-RUN-MBL-02: main a b -> one filesystem <options> a b"
+      _use_global_config
+      When call main a b
+      The status should equal 0
+      The lines of contents of file "${_STUB_LOG}" should equal 8
+      The line 1 of contents of file "${_STUB_LOG}" should equal "filesystem"
+      The line 2 of contents of file "${_STUB_LOG}" should equal "--config"
+      The line 3 of contents of file "${_STUB_LOG}" should equal "${_TEST_DIR}/xdg/global-configs/betterleaks.toml"
+      The line 4 of contents of file "${_STUB_LOG}" should equal "--no-banner"
+      The line 5 of contents of file "${_STUB_LOG}" should equal "--redact"
+      The line 6 of contents of file "${_STUB_LOG}" should equal "--exit-code=1"
+      The line 7 of contents of file "${_STUB_LOG}" should equal "a"
+      The line 8 of contents of file "${_STUB_LOG}" should equal "b"
     End
 
     It "[Normal] T-RUN-MBL-03: main --staged -> git diff --cached piped to stdin --git-diff <options>"
@@ -167,7 +169,7 @@ Describe 'T-RUN-MBL: run-betterleaks.sh main()'
       HOME="${_TEST_DIR}/home"
       When call main
       The status should equal 78
-      The stderr should equal "Error: config file not found: ${_TEST_DIR}/configs/betterleaks.toml (local), no global-configs directory: ${_TEST_DIR}/xdg/global-configs, ${_TEST_DIR}/home/.config/global-configs (global)"
+      The stderr should equal "Error: config file not found: ${_TEST_DIR}/betterleaks.toml, ${_TEST_DIR}/configs/betterleaks.toml, ${_TEST_DIR}/xdg/global-configs/betterleaks.toml, ${_TEST_DIR}/home/.config/global-configs/betterleaks.toml"
       The contents of file "${_STUB_LOG}" should equal ""
     End
 
@@ -176,14 +178,15 @@ Describe 'T-RUN-MBL: run-betterleaks.sh main()'
       _create_local_config
       When call main a b
       The status should equal 1
-      The lines of contents of file "${_STUB_LOG}" should equal 7
+      The lines of contents of file "${_STUB_LOG}" should equal 8
       The line 1 of contents of file "${_STUB_LOG}" should equal "filesystem"
       The line 2 of contents of file "${_STUB_LOG}" should equal "--config"
       The line 3 of contents of file "${_STUB_LOG}" should equal "${_TEST_DIR}/configs/betterleaks.toml"
       The line 4 of contents of file "${_STUB_LOG}" should equal "--no-banner"
       The line 5 of contents of file "${_STUB_LOG}" should equal "--redact"
-      The line 6 of contents of file "${_STUB_LOG}" should equal "a"
-      The line 7 of contents of file "${_STUB_LOG}" should equal "b"
+      The line 6 of contents of file "${_STUB_LOG}" should equal "--exit-code=1"
+      The line 7 of contents of file "${_STUB_LOG}" should equal "a"
+      The line 8 of contents of file "${_STUB_LOG}" should equal "b"
     End
 
     It "[Error] T-RUN-MBL-12: main --outgoing without a remote -> returns 2, betterleaks not called"
@@ -245,9 +248,9 @@ Describe 'T-RUN-MBL: run-betterleaks.sh main()'
       _create_local_config
       When call main "my dir"
       The status should equal 0
-      The lines of contents of file "${_STUB_LOG}" should equal 6
+      The lines of contents of file "${_STUB_LOG}" should equal 7
       The line 1 of contents of file "${_STUB_LOG}" should equal "filesystem"
-      The line 6 of contents of file "${_STUB_LOG}" should equal "my dir"
+      The line 7 of contents of file "${_STUB_LOG}" should equal "my dir"
     End
 
     It "[Edge] T-RUN-MBL-11: main --outgoing origin a -> trailing paths are ignored"
