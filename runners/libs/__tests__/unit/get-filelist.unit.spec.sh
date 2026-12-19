@@ -385,31 +385,31 @@ Describe 'T-LIB-ATF: args_to_filter()'
   End
 End
 
-Describe 'normalize_path()'
-  Describe 'T-LIB-NP: backslash to forward slash conversion'
+Describe 'to_slash_path()'
+  Describe 'T-LIB-TSP: backslash to forward slash conversion'
     Describe 'When: Normal cases'
-      It '[Normal] T-LIB-NP-01: converts backslash separator to forward slash'
-        When call normalize_path 'runners\libs\tests'
+      It '[Normal] T-LIB-TSP-01: converts backslash separator to forward slash'
+        When call to_slash_path 'runners\libs\tests'
         The output should equal 'runners/libs/tests'
         The status should be success
       End
 
-      It '[Normal] T-LIB-NP-02: converts spec file path with multiple backslashes'
-        When call normalize_path 'runners\libs\tests\unit\kv-store.spec.sh'
+      It '[Normal] T-LIB-TSP-02: converts spec file path with multiple backslashes'
+        When call to_slash_path 'runners\libs\tests\unit\kv-store.spec.sh'
         The output should equal 'runners/libs/tests/unit/kv-store.spec.sh'
         The status should be success
       End
     End
 
     Describe 'When: Edge cases'
-      It '[Edge] T-LIB-NP-03: leaves forward slash path unchanged'
-        When call normalize_path 'runners/libs/tests'
+      It '[Edge] T-LIB-TSP-03: leaves forward slash path unchanged'
+        When call to_slash_path 'runners/libs/tests'
         The output should equal 'runners/libs/tests'
         The status should be success
       End
 
-      It '[Edge] T-LIB-NP-04: leaves plain filename unchanged'
-        When call normalize_path 'kv-store.spec.sh'
+      It '[Edge] T-LIB-TSP-04: leaves plain filename unchanged'
+        When call to_slash_path 'kv-store.spec.sh'
         The output should equal 'kv-store.spec.sh'
         The status should be success
       End
@@ -604,13 +604,13 @@ Describe 'T-LIB-RLF: resolve_lint_filelist()'
       End
     End
     Describe "Given: a search root with markdown files (T-01-07-02)"
-      Describe "When: resolve_lint_filelist is called with a|b !CHANGELOG.md"
-        Describe "Then: [T-01-07-02] - the files of a directory named a|b are listed"
-          It "[Edge] T-LIB-RLF-50: the files of a directory named a|b are listed"
-            _gfl_make_files 'a|b/guide.md'
-            When call _gfl_run_excluding 'a|b' '!CHANGELOG.md'
+      # "|" is not a legal file name on Windows, so the prefixing is tested without a directory
+      Describe "When: _print_prefixed is called with the prefix a|b/"
+        Describe "Then: [T-01-07-02] - the prefix is printed as it is"
+          It "[Edge] T-LIB-RLF-50: the prefix a|b/ is printed as it is"
+            When call _print_prefixed 'a|b/' 'guide.md'
             The status should be success
-            The output should eq "./a|b/guide.md"
+            The output should eq "a|b/guide.md"
           End
         End
       End
@@ -685,7 +685,9 @@ Describe 'T-LIB-RLF: resolve_lint_filelist()'
             When call _gfl_run_excluding readme.md '!CHANGELOG.md'
             The status should be failure
             The output should eq ''
-            The error should eq 'Error: path not found: readme.md'
+            # The wording depends on whether the file system ignores case
+            The error should start with 'Error: '
+            The error should end with ': readme.md'
           End
         End
       End

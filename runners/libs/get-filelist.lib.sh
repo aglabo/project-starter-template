@@ -8,8 +8,8 @@
 # https://opensource.org/licenses/MIT
 
 # Guard against double sourcing
-[[ -n ${_GET_FILELIST_SH:-} ]] && return 0
-readonly _GET_FILELIST_SH=1
+[[ -n ${_LIB_GET_FILELIST_LOADED:-} ]] && return 0
+readonly _LIB_GET_FILELIST_LOADED=1
 
 #
 # @description Convert shell glob pattern to rg-compatible regex filter
@@ -35,7 +35,7 @@ args_to_filter() {
 # @stdout Normalized path string
 # @exitcode 0 always
 #
-normalize_path() {
+to_slash_path() {
   local __path
   if [[ $# -gt 0 ]]; then
     __path="$1"
@@ -91,7 +91,7 @@ get_filelist() {
   local -a __filters=()
   local __f __norm
   for __f in "$@"; do
-    __norm=$(normalize_path "$__f")
+    __norm=$(to_slash_path "$__f")
     # Strip leading ./ so filter matches rg output (hidden paths have no ./ prefix)
     __norm="${__norm#./}"
     __filters+=("$(args_to_filter "$__norm")")

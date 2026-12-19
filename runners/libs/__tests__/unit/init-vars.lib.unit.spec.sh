@@ -17,7 +17,7 @@ Include "${SHELLSPEC_PROJECT_ROOT}/runners/libs/__tests__/spec_helper.sh"
 # --- Subject under test ----------------------------------------------------
 
 # Do not `Include` init-vars.lib.sh. `Include` sources it only once at spec load,
-# so the lib's double-source guard `readonly _INIT_VARS_LIB_SH=1` disables later
+# so the lib's double-source guard `readonly _LIB_INIT_VARS_LOADED=1` disables later
 # sources and the lib cannot be re-evaluated with a git stub in place.
 # Instead, each example sources a fixture copy of the lib from a separate probe process
 _IVPR_LIB="${SHELLSPEC_PROJECT_ROOT}/runners/libs/init-vars.lib.sh"
@@ -76,6 +76,16 @@ _IVSR_DEEP_SCRIPT_ROOT="${_IVPR_FAKE_ROOT}/runners/exec"
 # Functions
 
 #
+# @description Copy init-vars.lib.sh and the libraries it sources into a directory
+# @arg $1 string Destination directory
+# @return 0 when every library was copied
+#
+_copy_init_vars_libs() {
+  local __src="${_IVPR_LIB%/*}"
+  cp "$_IVPR_LIB" "${__src}/path.lib.sh" "$1/"
+}
+
+#
 # @description Writes a probe script for init-vars.lib.sh.
 #              The probe picks a git stub by its first argument (success for _IVPR_GIT_OK,
 #              failure otherwise), sources the fixture copy of the lib, and prints
@@ -117,7 +127,7 @@ _setup_init_vars_fixture() {
   [[ -f $_IVPR_FIXTURE_READY ]] && return 0
 
   mkdir -p "${_IVPR_FAKE_ROOT}/runners/libs" "${_IVPR_FAKE_ROOT}/runners/exec" || return 1
-  cp "$_IVPR_LIB" "$_IVPR_FIXTURE_LIB" || return 1
+  _copy_init_vars_libs "${_IVPR_FIXTURE_LIB%/*}" || return 1
   _write_init_vars_probe "$_IVPR_SHALLOW_PROBE" || return 1
   _write_init_vars_probe "$_IVPR_DEEP_PROBE" || return 1
 
@@ -149,9 +159,9 @@ _setup_env() {
   git -C "${_TEST_DIR}/other" init -q
   git -C "${_TEST_DIR}/repo" init -q
   _PROJ_LIB="${_TEST_DIR}/proj/runners/libs/init-vars.lib.sh"
-  cp "${_IVPR_LIB}" "${_PROJ_LIB}"
+  _copy_init_vars_libs "${_PROJ_LIB%/*}"
   _NESTED_LIB="${_TEST_DIR}/repo/a/b/runners/libs/init-vars.lib.sh"
-  cp "${_IVPR_LIB}" "${_NESTED_LIB}"
+  _copy_init_vars_libs "${_NESTED_LIB%/*}"
   _NESTED_GIT_ROOT=$(git -C "${_TEST_DIR}/repo" rev-parse --show-toplevel)
   _NESTED_FALLBACK=$(cd "${_TEST_DIR}/repo/a/b" && pwd)
   _CI_ROOT=$(git -C "${SHELLSPEC_PROJECT_ROOT}" rev-parse --show-toplevel)
@@ -164,7 +174,7 @@ _setup_env() {
 # and prints the resolved PROJECT_ROOT.
 # Arguments: $1 - cwd of the child process, $2 - lib path
 _resolve_root() {
-  env -u PROJECT_ROOT -u _INIT_VARS_LIB_SH \
+  env -u PROJECT_ROOT -u _LIB_INIT_VARS_LOADED \
     bash -c "${_CHILD_SCRIPT}" _ "$1" "$2"
 }
 
@@ -172,14 +182,14 @@ _resolve_root() {
 # forcing the ../.. fallback.
 # Arguments: $1 - cwd of the child process, $2 - lib path
 _resolve_root_git_fails() {
-  env -u PROJECT_ROOT -u _INIT_VARS_LIB_SH \
+  env -u PROJECT_ROOT -u _LIB_INIT_VARS_LOADED \
     bash -c "${_GIT_FAIL_STUB}${_CHILD_SCRIPT}" _ "$1" "$2"
 }
 
 # Same as _resolve_root, but with PROJECT_ROOT preset in the child's env.
 # Arguments: $1 - cwd of the child process, $2 - lib path, $3 - PROJECT_ROOT value
 _resolve_root_with() {
-  env -u _INIT_VARS_LIB_SH PROJECT_ROOT="$3" \
+  env -u _LIB_INIT_VARS_LOADED PROJECT_ROOT="$3" \
     bash -c "${_CHILD_SCRIPT}" _ "$1" "$2"
 }
 
@@ -348,6 +358,34 @@ Describe 'init-vars.lib.sh'
         The lines of output should equal "$_IVPR_PROBE_LINE_COUNT"
         The status should be success
       End
+    End
+  End
+
+  #
+  # The library directory and the function that sets the variables
+  #
+  Describe 'T-LIB-IVFN: init_vars()'
+    # shellcheck disable=SC2016 # expanded by the child shell, not here
+    _LIB_DIR_SCRIPT='. "$1" && printf "%s\n" "$_AGLA_LIB_DIR"'
+    # shellcheck disable=SC2016 # expanded by the child shell, not here
+    _REINIT_SCRIPT='. "$1" && unset PROJECT_ROOT && SCRIPT_ROOT= && init_vars "$2" && printf "%s\n" "$PROJECT_ROOT" "$SCRIPT_ROOT"'
+
+    _run_lib_dir() {
+      env -u _LIB_INIT_VARS_LOADED _AGLA_LIB_DIR=/preset/libs bash -c "$_LIB_DIR_SCRIPT" _ "$_IVPR_LIB"
+    }
+    _run_reinit() {
+      env -u _LIB_INIT_VARS_LOADED PROJECT_ROOT=/preset/root bash -c "$_REINIT_SCRIPT" _ "$_IVPR_LIB" "${SHELLSPEC_PROJECT_ROOT}/runners/exec/x.sh"
+    }
+
+    It '[Normal] T-LIB-IVFN-01: sets _AGLA_LIB_DIR to the directory of the lib, ignoring a preset value'
+      When call _run_lib_dir
+      The output should equal "$(cd "${_IVPR_LIB%/*}" && pwd)"
+    End
+
+    It '[Normal] T-LIB-IVFN-02: recomputes the variables when called again'
+      When call _run_reinit
+      The line 1 of output should equal "$(git -C "$SHELLSPEC_PROJECT_ROOT" rev-parse --show-toplevel)"
+      The line 2 of output should equal "$(cd "${SHELLSPEC_PROJECT_ROOT}/runners/exec" && pwd)"
     End
   End
 End

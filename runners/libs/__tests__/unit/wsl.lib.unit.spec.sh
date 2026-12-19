@@ -93,7 +93,7 @@ _setup_wsl_path_probe() {
 # @description Remove the stub environment created by _setup_wsl_path_probe()
 # @arg none
 # @return 0 always
-# @sideeffect Deletes _STUB_DIR and unsets the stub variables
+# @sideeffect _STUB_DIR is deleted and the stub variables are unset
 #
 _teardown_wsl_path_probe() {
   remove_temp_dir _STUB_DIR
@@ -127,7 +127,7 @@ _setup_failing_wsl_exe_stub() {
 # @description Remove the wsl.exe stub function
 # @arg none
 # @return 0 always
-# @sideeffect Undefines the wsl.exe shell function
+# @sideeffect The wsl.exe shell function is undefined
 #
 _teardown_wsl_exe_stub() {
   unset -f wsl.exe
@@ -182,7 +182,7 @@ _setup_fake_wsl() {
 # @description Clean up the fake WSL created by _setup_fake_wsl()
 # @arg none
 # @return 0 always
-# @sideeffect Deletes _FMW_STUB_DIR, undefines wsl.exe and unsets the stub variables
+# @sideeffect _FMW_STUB_DIR is deleted, wsl.exe is undefined and the stub variables are unset
 #
 _teardown_fake_wsl() {
   remove_temp_dir _FMW_STUB_DIR

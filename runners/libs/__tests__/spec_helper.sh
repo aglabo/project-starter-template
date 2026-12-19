@@ -13,6 +13,10 @@
 # Load the common helpers (temporary directories, stubs)
 . "${SHELLSPEC_PROJECT_ROOT}/runners/__tests__/spec_helper.sh"
 
+# Libraries source each other from here; init-vars.lib.sh sets it for the runners
+# shellcheck disable=SC2034 # read by the libraries that the specs include
+_AGLA_LIB_DIR="${SHELLSPEC_PROJECT_ROOT}/runners/libs"
+
 # --- Shared spec fixture ----------------------------------------------------
 
 #
