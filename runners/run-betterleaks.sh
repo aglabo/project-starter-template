@@ -23,12 +23,6 @@ set -euo pipefail
 # shellcheck source=runners/libs/args.lib.sh
 . "${_AGLA_LIB_DIR}/args.lib.sh"
 
-# Config file path relative to the global config directory
-readonly CONFIG_GLOBAL_RELPATH='betterleaks.toml'
-
-# Local config file paths relative to PROJECT_ROOT, in lookup order
-readonly -a CONFIG_LOCAL_PATHS=(betterleaks.toml configs/betterleaks.toml)
-
 # @description Parse arguments: scan mode options and paths
 # @arg $@ Command line arguments
 # @set OPTIONS[STAGED] true with --staged
@@ -74,18 +68,22 @@ _parse_args() {
 # @arg $@ string "--staged" or "--outgoing <remote>" to select the scan mode (--staged wins),
 #                and paths to scan (ignored with --staged and --outgoing)
 # @stderr "Error: --outgoing requires a remote name" when the remote is missing or empty
-# @stderr "Error: <not-found message>" when no config file is found
 # @exitcode 0 No leaks found
 # @exitcode 1 Leaks found
 # @exitcode 2 Invalid option, such as --outgoing without a remote name
-# @exitcode 78 (EXIT_CONFIG_NOT_FOUND) Config file not found
 # @exitcode * Any other betterleaks exit status, unchanged
 main() {
   _parse_args "$@" || return 2
   local configFile
-  configFile="$(require_config_file "$CONFIG_GLOBAL_RELPATH" "${CONFIG_LOCAL_PATHS[@]}")" || return $?
+  # shellcheck disable=SC2016 # ${NAME} is expanded by resolve_configs
+  configFile="$(resolve_configs \
+    configs/betterleaks.toml \
+    betterleaks.toml \
+    '${XDG_CONFIG_HOME}/global-configs/betterleaks.toml' \
+    '${HOME}/.config/global-configs/betterleaks.toml')" || configFile=''
 
-  local -a commonOpts=(--config "${configFile}" --no-banner --redact --exit-code=1)
+  local -a commonOpts=(--no-banner --redact --exit-code=1)
+  [[ -z $configFile ]] || commonOpts=(--config "${configFile}" "${commonOpts[@]}")
   case "${OPTIONS[MODE]}" in
     staged) # pre-commit: staged changes
       git diff --cached --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ \

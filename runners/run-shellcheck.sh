@@ -23,12 +23,6 @@ cd "${SCRIPT_ROOT}/.."
 # shellcheck source=runners/libs/args.lib.sh
 . "${_AGLA_LIB_DIR}/args.lib.sh"
 
-# Config file path relative to the global config directory
-readonly CONFIG_GLOBAL_RELPATH='shellcheckrc'
-
-# Local config file paths relative to PROJECT_ROOT, in lookup order
-readonly -a CONFIG_LOCAL_PATHS=(shellcheckrc configs/shellcheckrc)
-
 # @description Print the usage to stderr
 _usage() {
   echo "Usage: run-shellcheck.sh [--rcfile|-r <file>] [--] [path...]" >&2
@@ -56,10 +50,8 @@ _parse_args() {
 #              The rc file is taken from --rcfile, then $SHELLCHECKRC, then the checked-in config,
 #              then the global config
 # @arg $@ string Options (--rcfile|-r <file>) and paths to check
-# @stderr "Error: <not-found message>" when no rc file is found
 # @exitcode 0 All checks passed, or no .sh files found
 # @exitcode 1 Lint error or invalid option
-# @exitcode 78 (EXIT_CONFIG_NOT_FOUND) Config file not found
 main() {
   _parse_args "$@" || return 1
   if [[ ${OPTIONS[SHOW_HELP]} == true ]]; then
@@ -89,9 +81,16 @@ main() {
     return 0
   fi
   if [[ -z $rcfile ]]; then
-    rcfile="$(require_config_file "$CONFIG_GLOBAL_RELPATH" "${CONFIG_LOCAL_PATHS[@]}")" || return $?
+    # shellcheck disable=SC2016 # ${NAME} is expanded by resolve_configs
+    rcfile="$(resolve_configs \
+      configs/shellcheckrc \
+      shellcheckrc \
+      '${XDG_CONFIG_HOME}/global-configs/shellcheckrc' \
+      '${HOME}/.config/global-configs/shellcheckrc')" || rcfile=''
   fi
-  (shellcheck --rcfile="$rcfile" "${files[@]}")
+  local -a rcOpts=()
+  [[ -z $rcfile ]] || rcOpts=(--rcfile="$rcfile")
+  (shellcheck ${rcOpts[@]+"${rcOpts[@]}"} "${files[@]}")
 }
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
   main "$@"

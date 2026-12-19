@@ -23,12 +23,6 @@ set -euo pipefail
 # shellcheck source=runners/libs/args.lib.sh
 . "${_AGLA_LIB_DIR}/args.lib.sh"
 
-# Config file path relative to the global config directory
-readonly CONFIG_GLOBAL_RELPATH='arbitre.yaml'
-
-# Local config file paths relative to PROJECT_ROOT, in lookup order
-readonly -a CONFIG_LOCAL_PATHS=(arbitre.yaml configs/arbitre.yaml)
-
 # @description Parse arguments: every argument is passed through
 # @arg $@ Command line arguments
 # @set ARGS_REST All arguments, unmodified
@@ -41,15 +35,21 @@ _parse_args() {
 # @description Run arbitre with the checked-in config,
 #              or with the global config when the checked-in one is absent
 # @arg $@ Arguments forwarded to arbitre
-# @stderr "Error: <not-found message>" when no config file is found
-# @exitcode 78 (EXIT_CONFIG_NOT_FOUND) Config file not found
 # @exitcode Exit code of arbitre otherwise
 main() {
   _parse_args "$@"
   local configFile
-  configFile="$(require_config_file "$CONFIG_GLOBAL_RELPATH" "${CONFIG_LOCAL_PATHS[@]}")" || return $?
+  # shellcheck disable=SC2016 # ${NAME} is expanded by resolve_configs
+  configFile="$(resolve_configs \
+    configs/arbitre.yaml \
+    arbitre.yaml \
+    '${XDG_CONFIG_HOME}/global-configs/arbitre.yaml' \
+    '${HOME}/.config/global-configs/arbitre.yaml')" || configFile=''
 
-  arbitre --config-file "$configFile" "${ARGS_REST[@]+"${ARGS_REST[@]}"}"
+  local -a configOpts=()
+  [[ -z $configFile ]] || configOpts=(--config-file "$configFile")
+
+  arbitre ${configOpts[@]+"${configOpts[@]}"} "${ARGS_REST[@]+"${ARGS_REST[@]}"}"
 }
 
 if [[ ${BASH_SOURCE[0]} == "${0}" ]]; then
