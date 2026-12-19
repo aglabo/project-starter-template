@@ -37,6 +37,8 @@ It comes with best practices and essential tools pre-configured.
 > These tools are installed independently using Scoop or pnpm and are not bundled with the repository.
 > Runner scripts in `runners/` read tool configs from `configs/` first, then the project root,
 > then `$XDG_CONFIG_HOME/global-configs/`, then `~/.config/global-configs/`.
+> A runner stops with exit code 78 when it finds no config file, and with an error when a config path is rejected,
+> such as a path with non-ASCII names.
 > You are responsible for managing their versions and keeping them up to date.
 
 ## License

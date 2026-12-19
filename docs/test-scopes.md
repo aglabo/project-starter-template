@@ -77,6 +77,8 @@ description: テストコードのテスト ID (`T-<scope>-<target>-NN`) が使�
 | `PAEO` | `args.lib.sh` `parse_args()` の `--`            |
 | `PAPT` | `args.lib.sh` `parse_args()` の素通し           |
 | `RCF`  | `utils.lib.sh` `resolve_configs()`              |
+| `RCS`  | `utils.lib.sh` `resolve_configs strict`         |
+| `RCE`  | `utils.lib.sh` `report_config_error()`          |
 | `RDT`  | `path.lib.sh` `_resolve_dots()`                 |
 | `REV`  | `path.lib.sh` `_resolve_environ()`              |
 | `RGS`  | `get-filelist.unit.spec.sh` `_rgs_write_stub()` |

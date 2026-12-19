@@ -117,12 +117,12 @@ Describe 'T-RUN-MSC: run-shellcheck.sh main()'
       The line 1 of contents of file "${_STUB_LOG}" should equal "--rcfile=${_TEST_DIR}/home/.config/global-configs/shellcheckrc"
     End
 
-    It "[Error] T-RUN-MSC-19: no config locally or globally -> shellcheck runs without --rcfile"
+    It "[Error] T-RUN-MSC-19: no config locally or globally -> returns 78, shellcheck not called"
       _make_files "a.sh"
       When call _run_main "${_TEST_DIR}/a.sh"
-      The status should equal 0
-      The stderr should equal ""
-      The contents of file "${_STUB_LOG}" should equal "${_TEST_DIR}/a.sh"
+      The status should equal 78
+      The stderr should equal "Error: config file not found: shellcheckrc"
+      The contents of file "${_STUB_LOG}" should equal ""
     End
   End
 
