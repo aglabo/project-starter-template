@@ -27,12 +27,6 @@ set -euo pipefail
 # shellcheck source=runners/libs/get-filelist.lib.sh
 . "${_AGLA_LIB_DIR}/get-filelist.lib.sh"
 
-# Config file path relative to the global config directory
-readonly CONFIG_GLOBAL_RELPATH='textlintrc.yaml'
-
-# Local config file paths relative to PROJECT_ROOT, in lookup order
-readonly -a CONFIG_LOCAL_PATHS=(textlintrc.yaml configs/textlintrc.yaml)
-
 # textlint options whose value is the next argument (see `textlint --help`)
 readonly TEXTLINT_VALUE_OPTIONS='-c --config --ignore-path --stdin-filename -o --output-file -f --format --plugin --rule --preset --rulesdir --cache-location --rules-base-directory'
 
@@ -80,18 +74,22 @@ _escape_lint_files() {
 #   A file whose path contains '{' is an error (see _escape_lint_files).
 #   Unsupported by decision: directories and globs outside the project root
 #   (absolute, or containing '..'). A single file outside it can still be named, without exclusions.
-# @stderr "Error: <not-found message>" when no config file is found
 # @stderr "Error: path not found: <path>" when a path does not exist and is not a glob
 # @stderr "Error: no files to lint" when no file is left
 # @exitcode 0 All checks passed
 # @exitcode 1 Lint error, or the arguments could not be resolved to at least one file
-# @exitcode 78 (EXIT_CONFIG_NOT_FOUND) Config file not found
 main() {
   _parse_args "$@"
   local configFile
-  configFile="$(require_config_file "$CONFIG_GLOBAL_RELPATH" "${CONFIG_LOCAL_PATHS[@]}")" || return $?
+  # shellcheck disable=SC2016 # ${NAME} is expanded by resolve_configs
+  configFile="$(resolve_configs \
+    configs/textlintrc.yaml \
+    textlintrc.yaml \
+    '${XDG_CONFIG_HOME}/global-configs/textlintrc.yaml' \
+    '${HOME}/.config/global-configs/textlintrc.yaml')" || configFile=''
 
-  local -a baseArgs=(--config "$configFile" --cache --cache-location .cache/textlint/textlintcache)
+  local -a baseArgs=(--cache --cache-location .cache/textlint/textlintcache)
+  [[ -z $configFile ]] || baseArgs=(--config "$configFile" "${baseArgs[@]}")
   if [[ " ${ARGS_REST[*]-} " == *' --stdin '* ]]; then
     textlint "${baseArgs[@]}" "${ARGS_REST[@]}"
     return

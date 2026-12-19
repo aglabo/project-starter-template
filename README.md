@@ -35,7 +35,8 @@ It comes with best practices and essential tools pre-configured.
 
 > **Note**
 > These tools are installed independently using Scoop or pnpm and are not bundled with the repository.
-> Runner scripts in `runners/` read tool configs from the project root first, then `configs/`, then `~/.config/global-configs/`.
+> Runner scripts in `runners/` read tool configs from `configs/` first, then the project root,
+> then `$XDG_CONFIG_HOME/global-configs/`, then `~/.config/global-configs/`.
 > You are responsible for managing their versions and keeping them up to date.
 
 ## License

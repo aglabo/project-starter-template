@@ -18,7 +18,7 @@ Include "${SHELLSPEC_PROJECT_ROOT}/runners/run-actionlint.sh"
 # Points PROJECT_ROOT at _TEST_DIR so the repository's configs/arbitre.yaml is not found.
 _setup_env() {
   _TEST_DIR=$(mktemp -d)
-  # shellcheck disable=SC2034 # read by main() via resolve_config_file in utils.lib.sh
+  # shellcheck disable=SC2034 # read by main() via resolve_configs in utils.lib.sh
   PROJECT_ROOT="${_TEST_DIR}"
   _STUB_LOG=$(mktemp)
   _STUB_RC=0
@@ -50,6 +50,12 @@ arbitre() {
   return "${_STUB_RC}"
 }
 
+# Re-reads the environment variables changed after Include, then runs main().
+_run_main() {
+  init_path_environ
+  main "$@"
+}
+
 # ─── Tests
 
 Describe 'T-RUN-MAL: run-actionlint.sh main()'
@@ -61,7 +67,7 @@ Describe 'T-RUN-MAL: run-actionlint.sh main()'
       XDG_CONFIG_HOME="${_TEST_DIR}/xdg"
       _create_global_config "${_TEST_DIR}/xdg"
       HOME="${_TEST_DIR}/home"
-      When call main
+      When call _run_main
       The status should equal 0
       The line 1 of contents of file "${_STUB_LOG}" should equal "--config-file"
       The line 2 of contents of file "${_STUB_LOG}" should equal "${_TEST_DIR}/xdg/global-configs/arbitre.yaml"
@@ -70,7 +76,7 @@ Describe 'T-RUN-MAL: run-actionlint.sh main()'
     It "[Normal] T-RUN-MAL-02: main a.yml -> --config-file <config> a.yml"
       XDG_CONFIG_HOME="${_TEST_DIR}/xdg"
       _create_global_config "${_TEST_DIR}/xdg"
-      When call main a.yml
+      When call _run_main a.yml
       The status should equal 0
       The lines of contents of file "${_STUB_LOG}" should equal 3
       The line 1 of contents of file "${_STUB_LOG}" should equal "--config-file"
@@ -81,7 +87,7 @@ Describe 'T-RUN-MAL: run-actionlint.sh main()'
     It "[Normal] T-RUN-MAL-03: main -color a.yml b.yml -> arguments forwarded in order after the config option"
       XDG_CONFIG_HOME="${_TEST_DIR}/xdg"
       _create_global_config "${_TEST_DIR}/xdg"
-      When call main -color a.yml b.yml
+      When call _run_main -color a.yml b.yml
       The status should equal 0
       The lines of contents of file "${_STUB_LOG}" should equal 5
       The line 3 of contents of file "${_STUB_LOG}" should equal "-color"
@@ -92,12 +98,27 @@ Describe 'T-RUN-MAL: run-actionlint.sh main()'
     It "[Normal] T-RUN-MAL-04: <tmp>/configs/arbitre.yaml exists -> the repository config takes priority"
       _create_local_config
       XDG_CONFIG_HOME="${_TEST_DIR}/xdg"
-      When call main a.yml
+      When call _run_main a.yml
       The status should equal 0
       The lines of contents of file "${_STUB_LOG}" should equal 3
       The line 1 of contents of file "${_STUB_LOG}" should equal "--config-file"
       The line 2 of contents of file "${_STUB_LOG}" should equal "${_TEST_DIR}/configs/arbitre.yaml"
       The line 3 of contents of file "${_STUB_LOG}" should equal "a.yml"
+    End
+
+    It "[Normal] T-RUN-MAL-14: <tmp>/arbitre.yaml and <tmp>/configs/arbitre.yaml exist -> configs/ takes priority"
+      _create_local_config
+      : > "${_TEST_DIR}/arbitre.yaml"
+      When call _run_main
+      The status should equal 0
+      The line 2 of contents of file "${_STUB_LOG}" should equal "${_TEST_DIR}/configs/arbitre.yaml"
+    End
+
+    It "[Normal] T-RUN-MAL-15: only <tmp>/arbitre.yaml exists -> the project root config is used"
+      : > "${_TEST_DIR}/arbitre.yaml"
+      When call _run_main
+      The status should equal 0
+      The line 2 of contents of file "${_STUB_LOG}" should equal "${_TEST_DIR}/arbitre.yaml"
     End
   End
 
@@ -106,28 +127,28 @@ Describe 'T-RUN-MAL: run-actionlint.sh main()'
       _STUB_RC=3
       XDG_CONFIG_HOME="${_TEST_DIR}/xdg"
       _create_global_config "${_TEST_DIR}/xdg"
-      When call main a.yml
+      When call _run_main a.yml
       The status should equal 3
       The line 3 of contents of file "${_STUB_LOG}" should equal "a.yml"
     End
 
-    It "[Error] T-RUN-MAL-06: no config locally or globally -> returns 78, reports the global-configs directory candidates, arbitre not called"
+    It "[Edge] T-RUN-MAL-06: no config locally or globally -> arbitre runs without --config-file"
       XDG_CONFIG_HOME="${_TEST_DIR}/xdg"
       HOME="${_TEST_DIR}/home"
-      When call main a.yml
-      The status should equal 78
-      The stderr should equal "Error: config file not found: ${_TEST_DIR}/arbitre.yaml, ${_TEST_DIR}/configs/arbitre.yaml, ${_TEST_DIR}/xdg/global-configs/arbitre.yaml, ${_TEST_DIR}/home/.config/global-configs/arbitre.yaml"
-      The contents of file "${_STUB_LOG}" should equal ""
+      When call _run_main a.yml
+      The status should equal 0
+      The stderr should equal ""
+      The contents of file "${_STUB_LOG}" should equal "a.yml"
     End
 
-    It "[Error] T-RUN-MAL-12: global-configs exists without arbitre.yaml -> returns 78, reports the config file candidates, arbitre not called"
+    It "[Edge] T-RUN-MAL-12: arbitre.yaml directly under XDG_CONFIG_HOME -> not searched"
       XDG_CONFIG_HOME="${_TEST_DIR}/xdg"
       HOME="${_TEST_DIR}/home"
-      mkdir -p "${_TEST_DIR}/xdg/global-configs"
-      When call main a.yml
-      The status should equal 78
-      The stderr should equal "Error: config file not found: ${_TEST_DIR}/arbitre.yaml, ${_TEST_DIR}/configs/arbitre.yaml, ${_TEST_DIR}/xdg/global-configs/arbitre.yaml, ${_TEST_DIR}/home/.config/global-configs/arbitre.yaml"
-      The contents of file "${_STUB_LOG}" should equal ""
+      mkdir -p "${_TEST_DIR}/xdg"
+      : > "${_TEST_DIR}/xdg/arbitre.yaml"
+      When call _run_main a.yml
+      The status should equal 0
+      The contents of file "${_STUB_LOG}" should equal "a.yml"
     End
   End
 
@@ -136,7 +157,7 @@ Describe 'T-RUN-MAL: run-actionlint.sh main()'
       unset XDG_CONFIG_HOME
       HOME="${_TEST_DIR}/home"
       _create_global_config "${_TEST_DIR}/home/.config"
-      When call main
+      When call _run_main
       The status should equal 0
       The line 2 of contents of file "${_STUB_LOG}" should equal "${_TEST_DIR}/home/.config/global-configs/arbitre.yaml"
     End
@@ -145,7 +166,7 @@ Describe 'T-RUN-MAL: run-actionlint.sh main()'
       XDG_CONFIG_HOME=""
       HOME="${_TEST_DIR}/home"
       _create_global_config "${_TEST_DIR}/home/.config"
-      When call main
+      When call _run_main
       The status should equal 0
       The line 2 of contents of file "${_STUB_LOG}" should equal "${_TEST_DIR}/home/.config/global-configs/arbitre.yaml"
     End
@@ -153,7 +174,7 @@ Describe 'T-RUN-MAL: run-actionlint.sh main()'
     It "[Edge] T-RUN-MAL-09: no arguments -> only the two config arguments, no unbound variable error"
       XDG_CONFIG_HOME="${_TEST_DIR}/xdg"
       _create_global_config "${_TEST_DIR}/xdg"
-      When call main
+      When call _run_main
       The status should equal 0
       The stderr should equal ""
       The lines of contents of file "${_STUB_LOG}" should equal 2
@@ -165,7 +186,7 @@ Describe 'T-RUN-MAL: run-actionlint.sh main()'
       # shellcheck disable=SC2034 # read by main() via utils.lib.sh
       XDG_CONFIG_HOME="${_TEST_DIR}/xdg"
       _create_global_config "${_TEST_DIR}/xdg"
-      When call main "my flow.yml"
+      When call _run_main "my flow.yml"
       The status should equal 0
       The lines of contents of file "${_STUB_LOG}" should equal 3
       The line 3 of contents of file "${_STUB_LOG}" should equal "my flow.yml"
@@ -175,7 +196,7 @@ Describe 'T-RUN-MAL: run-actionlint.sh main()'
       _create_local_config
       unset XDG_CONFIG_HOME
       HOME="${_TEST_DIR}/home"
-      When call main
+      When call _run_main
       The status should equal 0
       The line 2 of contents of file "${_STUB_LOG}" should equal "${_TEST_DIR}/configs/arbitre.yaml"
     End
@@ -185,7 +206,7 @@ Describe 'T-RUN-MAL: run-actionlint.sh main()'
       HOME="${_TEST_DIR}/home"
       mkdir -p "${_TEST_DIR}/xdg/global-configs"
       _create_global_config "${_TEST_DIR}/home/.config"
-      When call main a.yml
+      When call _run_main a.yml
       The status should equal 0
       The line 2 of contents of file "${_STUB_LOG}" should equal "${_TEST_DIR}/home/.config/global-configs/arbitre.yaml"
     End

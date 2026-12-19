@@ -23,12 +23,6 @@ set -euo pipefail
 # shellcheck source=runners/libs/args.lib.sh
 . "${_AGLA_LIB_DIR}/args.lib.sh"
 
-# Config file path relative to the global config directory
-readonly CONFIG_GLOBAL_RELPATH='ghalint.yaml'
-
-# Local config file paths relative to PROJECT_ROOT, in lookup order
-readonly -a CONFIG_LOCAL_PATHS=(ghalint.yaml configs/ghalint.yaml)
-
 # @description Parse arguments: the subcommand, then arguments passed through to ghalint
 # @arg $@ Command line arguments
 # @set OPTIONS[SUBCOMMAND] run or act
@@ -55,17 +49,23 @@ _parse_args() {
 #              or with the global config when the checked-in one is absent
 # @arg $1 string Subcommand: run (workflows) or act (actions)
 # @arg $@ string Remaining arguments forwarded to ghalint
-# @stderr Usage on an invalid subcommand; "Error: <not-found message>" when no config file is found
 # @exitcode 0 All checks passed
 # @exitcode 1 Lint error or invalid subcommand
-# @exitcode 78 (EXIT_CONFIG_NOT_FOUND) Config file not found
 main() {
   _parse_args "$@" || return 1
 
   local configFile
-  configFile="$(require_config_file "$CONFIG_GLOBAL_RELPATH" "${CONFIG_LOCAL_PATHS[@]}")" || return $?
+  # shellcheck disable=SC2016 # ${NAME} is expanded by resolve_configs
+  configFile="$(resolve_configs \
+    configs/ghalint.yaml \
+    ghalint.yaml \
+    '${XDG_CONFIG_HOME}/global-configs/ghalint.yaml' \
+    '${HOME}/.config/global-configs/ghalint.yaml')" || configFile=''
 
-  ghalint "${OPTIONS[SUBCOMMAND]}" --config "$configFile" "${ARGS_REST[@]+"${ARGS_REST[@]}"}"
+  local -a configOpts=()
+  [[ -z $configFile ]] || configOpts=(--config "$configFile")
+
+  ghalint "${OPTIONS[SUBCOMMAND]}" ${configOpts[@]+"${configOpts[@]}"} "${ARGS_REST[@]+"${ARGS_REST[@]}"}"
 }
 
 if [[ ${BASH_SOURCE[0]} == "${0}" ]]; then

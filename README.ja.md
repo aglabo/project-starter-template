@@ -34,7 +34,7 @@
 
 > **注意事項**
 > これらのツールは、Scoop や pnpm によりプロジェクトとは独立にインストールされます。
-> `runners/` のランナースクリプトは、設定をプロジェクトルート、`configs/`、`~/.config/global-configs/` の順で参照します。
+> `runners/` のランナースクリプトは、設定を `configs/`、プロジェクトルート、`$XDG_CONFIG_HOME/global-configs/`、`~/.config/global-configs/` の順で参照します。
 > バージョン管理やアップデートは、利用者自身で行ってください。
 
 ## ライセンス

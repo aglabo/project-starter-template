@@ -16,7 +16,7 @@ Include "${SHELLSPEC_PROJECT_ROOT}/runners/run-shellcheck.sh"
 # Creates the fixture directory (_TEST_DIR) and the stub argument log (_STUB_LOG).
 _setup_env() {
   _TEST_DIR=$(mktemp -d)
-  # shellcheck disable=SC2034 # read by main() via resolve_config_file in utils.lib.sh
+  # shellcheck disable=SC2034 # read by main() via resolve_configs in utils.lib.sh
   PROJECT_ROOT="${_TEST_DIR}"
   unset SHELLCHECKRC
   XDG_CONFIG_HOME="${_TEST_DIR}/xdg"
@@ -59,6 +59,12 @@ shellcheck() {
   printf '%s\n' "$@" >> "${_STUB_LOG}"
 }
 
+# Re-reads the environment variables changed after Include, then runs main().
+_run_main() {
+  init_path_environ
+  main "$@"
+}
+
 # ─── Tests
 
 Describe 'T-RUN-MSC: run-shellcheck.sh main()'
@@ -71,7 +77,7 @@ Describe 'T-RUN-MSC: run-shellcheck.sh main()'
     It "[Normal] T-RUN-MSC-14: only <tmp>/xdg/global-configs/shellcheckrc exists -> --rcfile=<global>"
       _make_files "a.sh"
       _create_global_config "${_TEST_DIR}/xdg"
-      When call main "${_TEST_DIR}/a.sh"
+      When call _run_main "${_TEST_DIR}/a.sh"
       The status should equal 0
       The line 1 of contents of file "${_STUB_LOG}" should equal "--rcfile=${_TEST_DIR}/xdg/global-configs/shellcheckrc"
     End
@@ -80,7 +86,7 @@ Describe 'T-RUN-MSC: run-shellcheck.sh main()'
       _make_files "a.sh"
       _create_local_config
       _create_global_config "${_TEST_DIR}/xdg"
-      When call main "${_TEST_DIR}/a.sh"
+      When call _run_main "${_TEST_DIR}/a.sh"
       The status should equal 0
       The line 1 of contents of file "${_STUB_LOG}" should equal "--rcfile=${_TEST_DIR}/configs/shellcheckrc"
     End
@@ -88,7 +94,7 @@ Describe 'T-RUN-MSC: run-shellcheck.sh main()'
     It "[Normal] T-RUN-MSC-16: --rcfile given -> it takes priority over the repository config"
       _make_files "a.sh"
       _create_local_config
-      When call main --rcfile /custom/rc "${_TEST_DIR}/a.sh"
+      When call _run_main --rcfile /custom/rc "${_TEST_DIR}/a.sh"
       The status should equal 0
       The line 1 of contents of file "${_STUB_LOG}" should equal "--rcfile=/custom/rc"
     End
@@ -97,7 +103,7 @@ Describe 'T-RUN-MSC: run-shellcheck.sh main()'
       _make_files "a.sh"
       _create_local_config
       SHELLCHECKRC=/env/rc
-      When call main "${_TEST_DIR}/a.sh"
+      When call _run_main "${_TEST_DIR}/a.sh"
       The status should equal 0
       The line 1 of contents of file "${_STUB_LOG}" should equal "--rcfile=/env/rc"
     End
@@ -106,17 +112,17 @@ Describe 'T-RUN-MSC: run-shellcheck.sh main()'
       _make_files "a.sh"
       _create_global_config "${_TEST_DIR}/home/.config"
       unset XDG_CONFIG_HOME
-      When call main "${_TEST_DIR}/a.sh"
+      When call _run_main "${_TEST_DIR}/a.sh"
       The status should equal 0
       The line 1 of contents of file "${_STUB_LOG}" should equal "--rcfile=${_TEST_DIR}/home/.config/global-configs/shellcheckrc"
     End
 
-    It "[Error] T-RUN-MSC-19: no config locally or globally -> returns 78, shellcheck not called"
+    It "[Error] T-RUN-MSC-19: no config locally or globally -> shellcheck runs without --rcfile"
       _make_files "a.sh"
-      When call main "${_TEST_DIR}/a.sh"
-      The status should equal 78
-      The stderr should equal "Error: config file not found: ${_TEST_DIR}/shellcheckrc, ${_TEST_DIR}/configs/shellcheckrc, ${_TEST_DIR}/xdg/global-configs/shellcheckrc, ${_TEST_DIR}/home/.config/global-configs/shellcheckrc"
-      The contents of file "${_STUB_LOG}" should equal ""
+      When call _run_main "${_TEST_DIR}/a.sh"
+      The status should equal 0
+      The stderr should equal ""
+      The contents of file "${_STUB_LOG}" should equal "${_TEST_DIR}/a.sh"
     End
   End
 
@@ -125,7 +131,7 @@ Describe 'T-RUN-MSC: run-shellcheck.sh main()'
 
     It "[Normal] T-RUN-MSC-01: <tmp>/node_modules/pkg/x.sh is not passed, <tmp>/a.sh is"
       _make_files "a.sh" "node_modules/pkg/x.sh"
-      When call main "${_TEST_DIR}"
+      When call _run_main "${_TEST_DIR}"
       The status should equal 0
       The contents of file "${_STUB_LOG}" should include "${_TEST_DIR}/a.sh"
       The contents of file "${_STUB_LOG}" should not include "${_TEST_DIR}/node_modules/pkg/x.sh"
@@ -133,7 +139,7 @@ Describe 'T-RUN-MSC: run-shellcheck.sh main()'
 
     It "[Normal] T-RUN-MSC-02: <tmp>/sub/node_modules/pkg/x.sh is not passed, <tmp>/a.sh is"
       _make_files "a.sh" "sub/node_modules/pkg/x.sh"
-      When call main "${_TEST_DIR}"
+      When call _run_main "${_TEST_DIR}"
       The status should equal 0
       The contents of file "${_STUB_LOG}" should include "${_TEST_DIR}/a.sh"
       The contents of file "${_STUB_LOG}" should not include "${_TEST_DIR}/sub/node_modules/pkg/x.sh"
@@ -141,7 +147,7 @@ Describe 'T-RUN-MSC: run-shellcheck.sh main()'
 
     It "[Normal] T-RUN-MSC-03: <tmp>/.tools/tool/y.sh is not passed, <tmp>/a.sh is"
       _make_files "a.sh" ".tools/tool/y.sh"
-      When call main "${_TEST_DIR}"
+      When call _run_main "${_TEST_DIR}"
       The status should equal 0
       The contents of file "${_STUB_LOG}" should include "${_TEST_DIR}/a.sh"
       The contents of file "${_STUB_LOG}" should not include "${_TEST_DIR}/.tools/tool/y.sh"
@@ -149,21 +155,21 @@ Describe 'T-RUN-MSC: run-shellcheck.sh main()'
 
     It "[Normal] T-RUN-MSC-04: <tmp>/a.sh is passed"
       _make_files "a.sh"
-      When call main "${_TEST_DIR}"
+      When call _run_main "${_TEST_DIR}"
       The status should equal 0
       The contents of file "${_STUB_LOG}" should include "${_TEST_DIR}/a.sh"
     End
 
     It "[Normal] T-RUN-MSC-05: <tmp>/lib/b.sh is passed"
       _make_files "lib/b.sh"
-      When call main "${_TEST_DIR}"
+      When call _run_main "${_TEST_DIR}"
       The status should equal 0
       The contents of file "${_STUB_LOG}" should include "${_TEST_DIR}/lib/b.sh"
     End
 
     It "[Normal] T-RUN-MSC-10: <tmp>/__tests__/unit/a.unit.spec.sh is not passed in a directory scan, <tmp>/a.sh is"
       _make_files "a.sh" "__tests__/unit/a.unit.spec.sh"
-      When call main "${_TEST_DIR}"
+      When call _run_main "${_TEST_DIR}"
       The status should equal 0
       The contents of file "${_STUB_LOG}" should include "${_TEST_DIR}/a.sh"
       The contents of file "${_STUB_LOG}" should not include "${_TEST_DIR}/__tests__/unit/a.unit.spec.sh"
@@ -172,14 +178,14 @@ Describe 'T-RUN-MSC: run-shellcheck.sh main()'
 
   Describe 'When: Error cases'
     It "[Error] T-RUN-MSC-06: --bogus -> returns 1, reports Unknown option, and does not call shellcheck"
-      When call main --bogus
+      When call _run_main --bogus
       The status should equal 1
       The stderr should include "Unknown option: --bogus"
       The contents of file "${_STUB_LOG}" should equal ""
     End
 
     It "[Error] T-RUN-MSC-20: --rcfile without a value -> returns 1, shellcheck not called"
-      When call main --rcfile
+      When call _run_main --rcfile
       The status should equal 1
       The stderr should equal "--rcfile requires a value"
       The contents of file "${_STUB_LOG}" should equal ""
@@ -189,13 +195,13 @@ Describe 'T-RUN-MSC: run-shellcheck.sh main()'
   Describe 'When: Argument forms'
     It "[Normal] T-RUN-MSC-21: --rcfile=<file> after a path -> --rcfile=<file>"
       _make_files "a.sh"
-      When call main "${_TEST_DIR}/a.sh" --rcfile=/custom/rc
+      When call _run_main "${_TEST_DIR}/a.sh" --rcfile=/custom/rc
       The status should equal 0
       The line 1 of contents of file "${_STUB_LOG}" should equal "--rcfile=/custom/rc"
     End
 
     It "[Normal] T-RUN-MSC-22: -h -> prints usage, returns 0, shellcheck not called"
-      When call main -h
+      When call _run_main -h
       The status should equal 0
       The stderr should start with "Usage: run-shellcheck.sh"
       The contents of file "${_STUB_LOG}" should equal ""
@@ -209,7 +215,7 @@ Describe 'T-RUN-MSC: run-shellcheck.sh main()'
 
     It "[Edge] T-RUN-MSC-07: only <tmp>/.tools/tool/y.sh exists -> No .sh files found, shellcheck not called"
       _make_files ".tools/tool/y.sh"
-      When call main "${_TEST_DIR}"
+      When call _run_main "${_TEST_DIR}"
       The status should equal 0
       The stderr should include "No .sh files found."
       The contents of file "${_STUB_LOG}" should equal ""
@@ -217,21 +223,21 @@ Describe 'T-RUN-MSC: run-shellcheck.sh main()'
 
     It "[Edge] T-RUN-MSC-08: <tmp>/.tools_backup/c.sh is passed"
       _make_files ".tools_backup/c.sh"
-      When call main "${_TEST_DIR}"
+      When call _run_main "${_TEST_DIR}"
       The status should equal 0
       The contents of file "${_STUB_LOG}" should include "${_TEST_DIR}/.tools_backup/c.sh"
     End
 
     It "[Edge] T-RUN-MSC-09: <tmp>/.tools/tool/y.sh given as a file is passed (exclusion applies only to directory scans)"
       _make_files ".tools/tool/y.sh"
-      When call main "${_TEST_DIR}/.tools/tool/y.sh"
+      When call _run_main "${_TEST_DIR}/.tools/tool/y.sh"
       The status should equal 0
       The contents of file "${_STUB_LOG}" should include "${_TEST_DIR}/.tools/tool/y.sh"
     End
 
     It "[Edge] T-RUN-MSC-11: <tmp>/a.spec.sh given as a file is not passed, <tmp>/a.sh given with it is"
       _make_files "a.sh" "a.spec.sh"
-      When call main "${_TEST_DIR}/a.sh" "${_TEST_DIR}/a.spec.sh"
+      When call _run_main "${_TEST_DIR}/a.sh" "${_TEST_DIR}/a.spec.sh"
       The status should equal 0
       The contents of file "${_STUB_LOG}" should include "${_TEST_DIR}/a.sh"
       The contents of file "${_STUB_LOG}" should not include "${_TEST_DIR}/a.spec.sh"
@@ -239,7 +245,7 @@ Describe 'T-RUN-MSC: run-shellcheck.sh main()'
 
     It "[Edge] T-RUN-MSC-12: only spec files given -> No .sh files found, shellcheck not called"
       _make_files "a.spec.sh"
-      When call main "${_TEST_DIR}/a.spec.sh"
+      When call _run_main "${_TEST_DIR}/a.spec.sh"
       The status should equal 0
       The stderr should include "No .sh files found."
       The contents of file "${_STUB_LOG}" should equal ""
@@ -247,7 +253,7 @@ Describe 'T-RUN-MSC: run-shellcheck.sh main()'
 
     It "[Edge] T-RUN-MSC-13: only <tmp>/node_modules/pkg/x.sh exists -> No .sh files found, shellcheck not called"
       _make_files "node_modules/pkg/x.sh"
-      When call main "${_TEST_DIR}"
+      When call _run_main "${_TEST_DIR}"
       The status should equal 0
       The stderr should include "No .sh files found."
       The contents of file "${_STUB_LOG}" should equal ""
