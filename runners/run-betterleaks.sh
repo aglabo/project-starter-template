@@ -17,22 +17,23 @@ set -euo pipefail
 
 # load utility library
 # shellcheck source=runners/libs/utils.lib.sh
-. "${SCRIPT_ROOT}/libs/utils.lib.sh"
+. "${_AGLA_LIB_DIR}/utils.lib.sh"
 
 # load argument parser library
 # shellcheck source=runners/libs/args.lib.sh
-. "${SCRIPT_ROOT}/libs/args.lib.sh"
+. "${_AGLA_LIB_DIR}/args.lib.sh"
 
 # Config file path relative to the global config directory
 readonly CONFIG_GLOBAL_RELPATH='betterleaks.toml'
 
-# Config file path relative to PROJECT_ROOT
-readonly CONFIG_LOCAL_RELPATH='configs/betterleaks.toml'
+# Local config file paths relative to PROJECT_ROOT, in lookup order
+readonly -a CONFIG_LOCAL_PATHS=(betterleaks.toml configs/betterleaks.toml)
 
 # @description Parse arguments: scan mode options and paths
 # @arg $@ Command line arguments
 # @set OPTIONS[STAGED] true with --staged
 # @set OPTIONS[REMOTE] --outgoing value
+# @set OPTIONS[MODE] staged | outgoing | path
 # @set ARGS_REST Other arguments
 # @stderr Parse error message
 # @exitcode 0 Parsed, 2 Parse error
@@ -50,6 +51,13 @@ _parse_args() {
     echo "Error: ${ARGS_ERROR}" >&2
     return 2
   fi
+
+  # --staged wins over --outgoing
+  case "${OPTIONS[STAGED]}:${OPTIONS[REMOTE]}" in
+    true:*) OPTIONS[MODE]='staged' ;;
+    *:?*) OPTIONS[MODE]='outgoing' ;;
+    *) OPTIONS[MODE]='path' ;;
+  esac
 }
 
 # @description Run betterleaks with the checked-in config,
@@ -74,32 +82,25 @@ _parse_args() {
 # @exitcode * Any other betterleaks exit status, unchanged
 main() {
   _parse_args "$@" || return 2
-  local mode='path' remote="${OPTIONS[REMOTE]}"
-  if [[ ${OPTIONS[STAGED]} == true ]]; then
-    mode='staged'
-  elif [[ -n $remote ]]; then
-    mode='outgoing'
-  fi
-  local -a targets=("${ARGS_REST[@]+"${ARGS_REST[@]}"}")
-  local configFile status=0
-  configFile="$(resolve_config_file "$CONFIG_GLOBAL_RELPATH" "$CONFIG_LOCAL_RELPATH")" || status=$?
-  if [[ $status -ne 0 ]]; then
-    echo "Error: $(format_config_not_found "$status" "$CONFIG_GLOBAL_RELPATH" "$CONFIG_LOCAL_RELPATH")" >&2
-    return "$EXIT_CONFIG_NOT_FOUND"
-  fi
+  local configFile
+  configFile="$(require_config_file "$CONFIG_GLOBAL_RELPATH" "${CONFIG_LOCAL_PATHS[@]}")" || return $?
 
-  local -a commonOpts=(--config "${configFile}" --no-banner --redact)
-  if [[ $mode == 'staged' ]]; then
-    git diff --cached --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ \
-      | betterleaks stdin --git-diff "${commonOpts[@]}"
-  elif [[ $mode == 'outgoing' ]]; then
-    # scan every outgoing commit, including the changes brought in by merges
-    git rev-list HEAD --branches --tags --not --remotes="${remote}" \
-      | betterleaks git --commit-list-file=- --include=merges "${commonOpts[@]}"
-  else
-    [[ ${#targets[@]} -gt 0 ]] || targets=(.)
-    betterleaks filesystem "${commonOpts[@]}" "${targets[@]}"
-  fi
+  local -a commonOpts=(--config "${configFile}" --no-banner --redact --exit-code=1)
+  case "${OPTIONS[MODE]}" in
+    staged) # pre-commit: staged changes
+      git diff --cached --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ \
+        | betterleaks stdin --git-diff "${commonOpts[@]}"
+      ;;
+    outgoing) # pre-push: every outgoing commit, including the changes brought in by merges
+      git rev-list HEAD --branches --tags --not --remotes="${OPTIONS[REMOTE]}" \
+        | betterleaks git --commit-list-file=- --include=merges "${commonOpts[@]}"
+      ;;
+    path) # given paths, default "."
+      local -a targets=("${ARGS_REST[@]+"${ARGS_REST[@]}"}")
+      [[ ${#targets[@]} -gt 0 ]] || targets=(.)
+      betterleaks filesystem "${commonOpts[@]}" "${targets[@]}"
+      ;;
+  esac
 }
 
 if [[ ${BASH_SOURCE[0]} == "${0}" ]]; then

@@ -17,17 +17,17 @@ set -euo pipefail
 
 # load utility library
 # shellcheck source=runners/libs/utils.lib.sh
-. "${SCRIPT_ROOT}/libs/utils.lib.sh"
+. "${_AGLA_LIB_DIR}/utils.lib.sh"
 
 # load argument parser library
 # shellcheck source=runners/libs/args.lib.sh
-. "${SCRIPT_ROOT}/libs/args.lib.sh"
+. "${_AGLA_LIB_DIR}/args.lib.sh"
 
 # Config file path relative to the global config directory
 readonly CONFIG_GLOBAL_RELPATH='ghalint.yaml'
 
-# Config file path relative to PROJECT_ROOT
-readonly CONFIG_LOCAL_RELPATH='configs/ghalint.yaml'
+# Local config file paths relative to PROJECT_ROOT, in lookup order
+readonly -a CONFIG_LOCAL_PATHS=(ghalint.yaml configs/ghalint.yaml)
 
 # @description Parse arguments: the subcommand, then arguments passed through to ghalint
 # @arg $@ Command line arguments
@@ -62,12 +62,8 @@ _parse_args() {
 main() {
   _parse_args "$@" || return 1
 
-  local configFile status=0
-  configFile="$(resolve_config_file "$CONFIG_GLOBAL_RELPATH" "$CONFIG_LOCAL_RELPATH")" || status=$?
-  if [[ $status -ne 0 ]]; then
-    echo "Error: $(format_config_not_found "$status" "$CONFIG_GLOBAL_RELPATH" "$CONFIG_LOCAL_RELPATH")" >&2
-    return "$EXIT_CONFIG_NOT_FOUND"
-  fi
+  local configFile
+  configFile="$(require_config_file "$CONFIG_GLOBAL_RELPATH" "${CONFIG_LOCAL_PATHS[@]}")" || return $?
 
   ghalint "${OPTIONS[SUBCOMMAND]}" --config "$configFile" "${ARGS_REST[@]+"${ARGS_REST[@]}"}"
 }

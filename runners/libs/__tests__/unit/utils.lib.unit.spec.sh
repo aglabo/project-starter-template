@@ -18,6 +18,7 @@ Include "${SHELLSPEC_PROJECT_ROOT}/runners/libs/__tests__/spec_helper.sh"
 
 # --- Target under test -------------------------------------------------------
 
+Include "${SHELLSPEC_PROJECT_ROOT}/runners/libs/init-vars.lib.sh"
 Include "${SHELLSPEC_PROJECT_ROOT}/runners/libs/utils.lib.sh"
 
 # --- Internal helpers --------------------------------------------------------
@@ -48,35 +49,26 @@ _RC_HOME_WITHOUT_CONFIG="${_RC_FIXTURE_ROOT}/home-without-config"
 # Nonexistent XDG_CONFIG_HOME (input of T-LIB-RC-03/04)
 _RC_MISSING_DIR="${_RC_FIXTURE_ROOT}/missing"
 
-# Root of the fake projects and config directories for resolve_config_file()
+# Root of the fake projects and config directories for the config path functions
 _RCF_FIXTURE_ROOT="${SPEC_FIXTURE_BASE}/utils-resolve-config-file-fixture"
 
-# Config path relative to the global config directory (first argument of resolve_config_file)
+# Config path relative to the global config directory (first argument of require_config_file)
 _RCF_GLOBAL_RELPATH='tool/tool.yaml'
 
-# Config path relative to PROJECT_ROOT (second argument of resolve_config_file)
-_RCF_LOCAL_RELPATH='configs/tool.yaml'
+# PROJECT_ROOT. The space checks that paths are not word-split
+_RCF_PROJECT="${_RCF_FIXTURE_ROOT}/my project"
 
-# PROJECT_ROOT holding the local config (input of T-LIB-RCF-01)
-_RCF_PROJECT_WITH_LOCAL="${_RCF_FIXTURE_ROOT}/project-with-local"
+# Directory sharing PROJECT_ROOT as a name prefix, outside every allowed directory
+_RCF_SIBLING="${_RCF_PROJECT}-sibling"
 
-# PROJECT_ROOT without the local config (input of T-LIB-RCF-02/03/04/05)
-_RCF_PROJECT_WITHOUT_LOCAL="${_RCF_FIXTURE_ROOT}/project-without-local"
+# XDG_CONFIG_HOME holding the global config
+_RCF_XDG="${_RCF_FIXTURE_ROOT}/xdg"
 
-# XDG_CONFIG_HOME whose global-configs holds the global config (input of T-LIB-RCF-01/02)
-_RCF_XDG_WITH_FILE="${_RCF_FIXTURE_ROOT}/xdg-with-file"
+# HOME holding the global config under .config
+_RCF_HOME="${_RCF_FIXTURE_ROOT}/home"
 
-# Existing XDG_CONFIG_HOME whose global-configs lacks the global config (input of T-LIB-RCF-03/06, T-LIB-CNF-02, T-LIB-RQ-04)
-_RCF_XDG_WITHOUT_FILE="${_RCF_FIXTURE_ROOT}/xdg-without-file"
-
-# HOME whose .config/global-configs holds the global config (input of T-LIB-RCF-05/06)
-_RCF_HOME_WITH_FILE="${_RCF_FIXTURE_ROOT}/home-with-file"
-
-# HOME without `.config` (input of T-LIB-RCF-03/04)
+# HOME without `.config`
 _RCF_HOME_WITHOUT_CONFIG="${_RCF_FIXTURE_ROOT}/home-without-config"
-
-# Nonexistent XDG_CONFIG_HOME (input of T-LIB-RCF-04/05)
-_RCF_MISSING_DIR="${_RCF_FIXTURE_ROOT}/missing"
 
 # Functions
 
@@ -92,17 +84,27 @@ _setup_resolve_global_configdir_fixture() {
 }
 
 #
-# @description Build the fake projects and config directories for resolve_config_file().
+# @description Build the fake project and config directories for the config path functions,
+#              and point PROJECT_ROOT, XDG_CONFIG_HOME and HOME at them.
 #              mkdir -p and `: >` are idempotent, so repeated calls under `--jobs 4` are safe
 # @arg none
 # @return 0 when the fixture files exist
-# @sideeffect Creates _RCF_FIXTURE_ROOT and its contents on disk
+# @sideeffect Creates _RCF_FIXTURE_ROOT and its contents on disk; exports PROJECT_ROOT, XDG_CONFIG_HOME, HOME
 #
-_setup_resolve_config_file_fixture() {
-  mkdir -p "${_RCF_PROJECT_WITH_LOCAL}/configs" "$_RCF_PROJECT_WITHOUT_LOCAL" "${_RCF_XDG_WITH_FILE}/global-configs/tool" "${_RCF_XDG_WITHOUT_FILE}/global-configs" "${_RCF_HOME_WITH_FILE}/.config/global-configs/tool" "$_RCF_HOME_WITHOUT_CONFIG"
-  : > "${_RCF_PROJECT_WITH_LOCAL}/${_RCF_LOCAL_RELPATH}"
-  : > "${_RCF_XDG_WITH_FILE}/global-configs/${_RCF_GLOBAL_RELPATH}"
-  : > "${_RCF_HOME_WITH_FILE}/.config/global-configs/${_RCF_GLOBAL_RELPATH}"
+_setup_config_path_fixture() {
+  mkdir -p "${_RCF_PROJECT}/configs" "$_RCF_SIBLING" "${_RCF_XDG}/global-configs/tool" \
+    "${_RCF_HOME}/.config/global-configs/tool" "$_RCF_HOME_WITHOUT_CONFIG"
+  : > "${_RCF_PROJECT}/tool.yaml"
+  : > "${_RCF_PROJECT}/configs/tool.yaml"
+  : > "${_RCF_SIBLING}/tool.yaml"
+  : > "${_RCF_HOME}/outside.yaml"
+  : > "${_RCF_XDG}/global-configs/${_RCF_GLOBAL_RELPATH}"
+  : > "${_RCF_HOME}/.config/global-configs/${_RCF_GLOBAL_RELPATH}"
+  export PROJECT_ROOT="$_RCF_PROJECT"
+  export XDG_CONFIG_HOME="$_RCF_XDG"
+  export HOME="$_RCF_HOME"
+  # The fixtures may live under the temp directory, which would make every path accessible
+  unset TEMP TMP
 }
 
 # --- Test body ---------------------------------------------------------------
@@ -185,164 +187,132 @@ Describe 'utils.lib.sh'
   End
 
   #
-  # Resolve a tool config file. Prefers the local config under PROJECT_ROOT,
-  # falls back to the file under the first global config directory candidate holding it, and fails with no output
-  # if none is found (1: no global config directory, 2: directories exist but none holds the file)
+  # Print the first existing file of the arguments. A rejected path is skipped
   #
   Describe 'T-LIB-RCF: resolve_config_file()'
-    Before '_setup_resolve_config_file_fixture'
+    Before '_setup_config_path_fixture'
 
-    Describe 'When: Normal cases'
-      It '[Normal] T-LIB-RCF-01: returns the local config even when the global config exists'
-        export PROJECT_ROOT="$_RCF_PROJECT_WITH_LOCAL"
-        export XDG_CONFIG_HOME="$_RCF_XDG_WITH_FILE"
-        When call resolve_config_file "$_RCF_GLOBAL_RELPATH" "$_RCF_LOCAL_RELPATH"
-        The output should equal "${_RCF_PROJECT_WITH_LOCAL}/${_RCF_LOCAL_RELPATH}"
-        The status should be success
-      End
-
-      It '[Normal] T-LIB-RCF-02: returns the global config under XDG_CONFIG_HOME when the local config is absent'
-        export PROJECT_ROOT="$_RCF_PROJECT_WITHOUT_LOCAL"
-        export XDG_CONFIG_HOME="$_RCF_XDG_WITH_FILE"
-        When call resolve_config_file "$_RCF_GLOBAL_RELPATH" "$_RCF_LOCAL_RELPATH"
-        The output should equal "${_RCF_XDG_WITH_FILE}/global-configs/${_RCF_GLOBAL_RELPATH}"
-        The status should be success
-      End
+    It '[Normal] T-LIB-RCF-01: returns the first path when it exists'
+      When call resolve_config_file 'tool.yaml' 'configs/tool.yaml'
+      The output should equal "${_RCF_PROJECT}/tool.yaml"
+      The status should be success
     End
 
-    Describe 'When: Error cases'
-      It '[Error] T-LIB-RCF-03: prints nothing and returns 2 when a global config directory exists but lacks the file'
-        export PROJECT_ROOT="$_RCF_PROJECT_WITHOUT_LOCAL"
-        export XDG_CONFIG_HOME="$_RCF_XDG_WITHOUT_FILE"
-        export HOME="$_RCF_HOME_WITHOUT_CONFIG"
-        When call resolve_config_file "$_RCF_GLOBAL_RELPATH" "$_RCF_LOCAL_RELPATH"
-        The output should equal ""
-        The status should equal 2
-      End
-
-      It '[Error] T-LIB-RCF-04: prints nothing and returns 1 when no global config directory exists'
-        export PROJECT_ROOT="$_RCF_PROJECT_WITHOUT_LOCAL"
-        export XDG_CONFIG_HOME="$_RCF_MISSING_DIR"
-        export HOME="$_RCF_HOME_WITHOUT_CONFIG"
-        When call resolve_config_file "$_RCF_GLOBAL_RELPATH" "$_RCF_LOCAL_RELPATH"
-        The output should equal ""
-        The status should equal 1
-      End
+    It '[Normal] T-LIB-RCF-02: returns a later path when the earlier ones are absent'
+      When call resolve_config_file 'none.yaml' 'configs/tool.yaml'
+      The output should equal "${_RCF_PROJECT}/configs/tool.yaml"
+      The status should be success
     End
 
-    Describe 'When: Edge cases'
-      It '[Edge] T-LIB-RCF-05: falls back to the global config under HOME/.config/global-configs when XDG_CONFIG_HOME does not exist'
-        export PROJECT_ROOT="$_RCF_PROJECT_WITHOUT_LOCAL"
-        export XDG_CONFIG_HOME="$_RCF_MISSING_DIR"
-        export HOME="$_RCF_HOME_WITH_FILE"
-        When call resolve_config_file "$_RCF_GLOBAL_RELPATH" "$_RCF_LOCAL_RELPATH"
-        The output should equal "${_RCF_HOME_WITH_FILE}/.config/global-configs/${_RCF_GLOBAL_RELPATH}"
-        The status should be success
-      End
+    It '[Edge] T-LIB-RCF-03: skips a directory'
+      When call resolve_config_file 'configs' 'tool.yaml'
+      The output should equal "${_RCF_PROJECT}/tool.yaml"
+    End
 
-      It '[Edge] T-LIB-RCF-06: falls back to the global config under HOME when XDG global-configs exists but lacks the file'
-        export PROJECT_ROOT="$_RCF_PROJECT_WITHOUT_LOCAL"
-        export XDG_CONFIG_HOME="$_RCF_XDG_WITHOUT_FILE"
-        export HOME="$_RCF_HOME_WITH_FILE"
-        When call resolve_config_file "$_RCF_GLOBAL_RELPATH" "$_RCF_LOCAL_RELPATH"
-        The output should equal "${_RCF_HOME_WITH_FILE}/.config/global-configs/${_RCF_GLOBAL_RELPATH}"
-        The status should be success
-      End
+    It '[Error] T-LIB-RCF-04: prints nothing and returns 1 when no path exists'
+      When call resolve_config_file 'none.yaml' 'none2.yaml'
+      The output should equal ""
+      The status should equal 1
+    End
+
+    It '[Edge] T-LIB-RCF-05: returns 1 without arguments'
+      When call resolve_config_file
+      The status should equal 1
+    End
+
+    It '[Edge] T-LIB-RCF-06: skips a rejected path and returns a later one without a message'
+      When call resolve_config_file '../my project-sibling/tool.yaml' "${_RCF_SIBLING}/tool.yaml" 'tool.yaml'
+      The output should equal "${_RCF_PROJECT}/tool.yaml"
+      The stderr should be blank
+      The status should be success
+    End
+
+    It '[Error] T-LIB-RCF-07: returns 1 and reports every rejected path when nothing is found'
+      When call resolve_config_file '../tool.yaml' "${_RCF_SIBLING}/tool.yaml" 'none.yaml'
+      The output should equal ""
+      The line 1 of stderr should equal "Error: path not accessible: ../tool.yaml"
+      The line 2 of stderr should equal "Error: path not accessible: ${_RCF_SIBLING}/tool.yaml"
+      The lines of stderr should equal 2
+      The status should equal 1
     End
   End
 
   #
-  # Format the not-found message from the resolve_config_file() status.
-  # Status 1 lists the global-configs directory candidates, status 2 lists the config file candidates
-  #
-  Describe 'T-LIB-CNF: format_config_not_found()'
-    Describe 'When: Normal cases'
-      It '[Normal] T-LIB-CNF-01: status 1 lists the local config and the global-configs directory candidates'
-        export PROJECT_ROOT="$_RCF_PROJECT_WITHOUT_LOCAL"
-        export XDG_CONFIG_HOME="$_RCF_MISSING_DIR"
-        export HOME="$_RCF_HOME_WITHOUT_CONFIG"
-        When call format_config_not_found 1 "$_RCF_GLOBAL_RELPATH" "$_RCF_LOCAL_RELPATH"
-        The output should equal "config file not found: ${_RCF_PROJECT_WITHOUT_LOCAL}/${_RCF_LOCAL_RELPATH} (local), no global-configs directory: ${_RCF_MISSING_DIR}/global-configs, ${_RCF_HOME_WITHOUT_CONFIG}/.config/global-configs (global)"
-        The status should be success
-      End
-
-      It '[Normal] T-LIB-CNF-02: status 2 lists the local config and the global config file candidates'
-        export PROJECT_ROOT="$_RCF_PROJECT_WITHOUT_LOCAL"
-        export XDG_CONFIG_HOME="$_RCF_XDG_WITHOUT_FILE"
-        export HOME="$_RCF_HOME_WITHOUT_CONFIG"
-        When call format_config_not_found 2 "$_RCF_GLOBAL_RELPATH" "$_RCF_LOCAL_RELPATH"
-        The output should equal "config file not found: ${_RCF_PROJECT_WITHOUT_LOCAL}/${_RCF_LOCAL_RELPATH} (local), ${_RCF_XDG_WITHOUT_FILE}/global-configs/${_RCF_GLOBAL_RELPATH}, ${_RCF_HOME_WITHOUT_CONFIG}/.config/global-configs/${_RCF_GLOBAL_RELPATH} (global)"
-        The status should be success
-      End
-    End
-
-    Describe 'When: Edge cases'
-      It '[Edge] T-LIB-CNF-03: status 1 with XDG_CONFIG_HOME unset lists only the HOME candidate'
-        export PROJECT_ROOT="$_RCF_PROJECT_WITHOUT_LOCAL"
-        unset XDG_CONFIG_HOME
-        export HOME="$_RCF_HOME_WITHOUT_CONFIG"
-        When call format_config_not_found 1 "$_RCF_GLOBAL_RELPATH" "$_RCF_LOCAL_RELPATH"
-        The output should equal "config file not found: ${_RCF_PROJECT_WITHOUT_LOCAL}/${_RCF_LOCAL_RELPATH} (local), no global-configs directory: ${_RCF_HOME_WITHOUT_CONFIG}/.config/global-configs (global)"
-        The status should be success
-      End
-
-      It '[Edge] T-LIB-CNF-04: status 1 with XDG_CONFIG_HOME and HOME unset reports no global-configs directory without candidates'
-        export PROJECT_ROOT="$_RCF_PROJECT_WITHOUT_LOCAL"
-        unset XDG_CONFIG_HOME HOME
-        When call format_config_not_found 1 "$_RCF_GLOBAL_RELPATH" "$_RCF_LOCAL_RELPATH"
-        The output should equal "config file not found: ${_RCF_PROJECT_WITHOUT_LOCAL}/${_RCF_LOCAL_RELPATH} (local), no global-configs directory (global)"
-        The status should be success
-      End
-    End
-  End
-
-  #
-  # Resolve a config file for a runner. Unlike resolve_config_file(), a miss is reported
-  # on stderr here and every miss maps to EXIT_CONFIG_NOT_FOUND
+  # Resolve a config file for a runner: local paths first, then the global config directories
   #
   Describe 'T-LIB-RQ: require_config_file()'
-    Before '_setup_resolve_config_file_fixture'
+    Before '_setup_config_path_fixture'
 
     Describe 'When: Normal cases'
-      It '[Normal] T-LIB-RQ-01: prints the local config and writes nothing to stderr'
-        export PROJECT_ROOT="$_RCF_PROJECT_WITH_LOCAL"
-        export XDG_CONFIG_HOME="$_RCF_XDG_WITH_FILE"
-        When call require_config_file "$_RCF_GLOBAL_RELPATH" "$_RCF_LOCAL_RELPATH"
-        The output should equal "${_RCF_PROJECT_WITH_LOCAL}/${_RCF_LOCAL_RELPATH}"
+      It '[Normal] T-LIB-RQ-01: prints the local config even when the global config exists'
+        When call require_config_file "$_RCF_GLOBAL_RELPATH" 'configs/tool.yaml'
+        The output should equal "${_RCF_PROJECT}/configs/tool.yaml"
         The stderr should be blank
         The status should be success
       End
 
-      It '[Normal] T-LIB-RQ-02: prints the global config when the local config is absent'
-        export PROJECT_ROOT="$_RCF_PROJECT_WITHOUT_LOCAL"
-        export XDG_CONFIG_HOME="$_RCF_XDG_WITH_FILE"
-        When call require_config_file "$_RCF_GLOBAL_RELPATH" "$_RCF_LOCAL_RELPATH"
-        The output should equal "${_RCF_XDG_WITH_FILE}/global-configs/${_RCF_GLOBAL_RELPATH}"
+      It '[Normal] T-LIB-RQ-02: prints the global config under XDG_CONFIG_HOME when the local config is absent'
+        When call require_config_file "$_RCF_GLOBAL_RELPATH" 'none.yaml'
+        The output should equal "${_RCF_XDG}/global-configs/${_RCF_GLOBAL_RELPATH}"
+        The status should be success
+      End
+
+      It '[Edge] T-LIB-RQ-03: falls back to the global config under HOME when XDG_CONFIG_HOME lacks the file'
+        export XDG_CONFIG_HOME="${_RCF_HOME}/.config/missing"
+        When call require_config_file "$_RCF_GLOBAL_RELPATH" 'none.yaml'
+        The output should equal "${_RCF_HOME}/.config/global-configs/${_RCF_GLOBAL_RELPATH}"
+        The status should be success
+      End
+    End
+
+    Describe 'When: Rejected candidates'
+      It '[Edge] T-LIB-RQ-06: falls back to the global config when the local path is rejected'
+        When call require_config_file "$_RCF_GLOBAL_RELPATH" "${_RCF_SIBLING}/tool.yaml"
+        The output should equal "${_RCF_XDG}/global-configs/${_RCF_GLOBAL_RELPATH}"
         The stderr should be blank
         The status should be success
       End
     End
 
     Describe 'When: Error cases'
-      It '[Error] T-LIB-RQ-03: returns 78 and reports the directory candidates when no global config directory exists'
-        export PROJECT_ROOT="$_RCF_PROJECT_WITHOUT_LOCAL"
-        export XDG_CONFIG_HOME="$_RCF_MISSING_DIR"
+      It '[Error] T-LIB-RQ-04: returns 78 and lists every candidate when none exists'
+        export XDG_CONFIG_HOME="${_RCF_HOME_WITHOUT_CONFIG}/.config/missing"
         export HOME="$_RCF_HOME_WITHOUT_CONFIG"
-        When call require_config_file "$_RCF_GLOBAL_RELPATH" "$_RCF_LOCAL_RELPATH"
+        When call require_config_file "$_RCF_GLOBAL_RELPATH" 'none.yaml'
         The output should equal ""
-        The stderr should equal "Error: config file not found: ${_RCF_PROJECT_WITHOUT_LOCAL}/${_RCF_LOCAL_RELPATH} (local), no global-configs directory: ${_RCF_MISSING_DIR}/global-configs, ${_RCF_HOME_WITHOUT_CONFIG}/.config/global-configs (global)"
+        The stderr should equal "Error: config file not found: ${_RCF_PROJECT}/none.yaml, ${XDG_CONFIG_HOME}/global-configs/${_RCF_GLOBAL_RELPATH}, ${HOME}/.config/global-configs/${_RCF_GLOBAL_RELPATH}"
         The status should equal 78
       End
 
-      It '[Error] T-LIB-RQ-04: returns 78 and reports the file candidates when a global config directory lacks the file'
-        export PROJECT_ROOT="$_RCF_PROJECT_WITHOUT_LOCAL"
-        export XDG_CONFIG_HOME="$_RCF_XDG_WITHOUT_FILE"
+      It '[Error] T-LIB-RQ-05: returns 78 with the rejection and the candidates when nothing is usable'
+        export XDG_CONFIG_HOME="${_RCF_HOME_WITHOUT_CONFIG}/.config/missing"
         export HOME="$_RCF_HOME_WITHOUT_CONFIG"
-        When call require_config_file "$_RCF_GLOBAL_RELPATH" "$_RCF_LOCAL_RELPATH"
+        When call require_config_file "$_RCF_GLOBAL_RELPATH" "${_RCF_SIBLING}/tool.yaml"
         The output should equal ""
-        The stderr should equal "Error: config file not found: ${_RCF_PROJECT_WITHOUT_LOCAL}/${_RCF_LOCAL_RELPATH} (local), ${_RCF_XDG_WITHOUT_FILE}/global-configs/${_RCF_GLOBAL_RELPATH}, ${_RCF_HOME_WITHOUT_CONFIG}/.config/global-configs/${_RCF_GLOBAL_RELPATH} (global)"
+        The line 1 of stderr should equal "Error: path not accessible: ${_RCF_SIBLING}/tool.yaml"
+        The line 2 of stderr should equal "Error: config file not found: ${_RCF_SIBLING}/tool.yaml, ${XDG_CONFIG_HOME}/global-configs/${_RCF_GLOBAL_RELPATH}, ${HOME}/.config/global-configs/${_RCF_GLOBAL_RELPATH}"
         The status should equal 78
       End
+    End
+  End
+
+  #
+  # The lib cannot be loaded before _AGLA_LIB_DIR is set
+  #
+  Describe 'T-LIB-LGU: load guard'
+    # shellcheck disable=SC2016 # expanded by the child shell, not here
+    _LOAD_SCRIPT='. "$1"; echo "status=$?"; _AGLA_LIB_DIR="$2"; . "$1" && declare -F require_config_file'
+
+    _run_load_without_lib_dir() {
+      env -u _AGLA_LIB_DIR -u _LIB_UTILS_LOADED bash -c "$_LOAD_SCRIPT" _ \
+        "${SHELLSPEC_PROJECT_ROOT}/runners/libs/utils.lib.sh" "${SHELLSPEC_PROJECT_ROOT}/runners/libs"
+    }
+
+    It '[Error] T-LIB-LGU-01: returns 1 without _AGLA_LIB_DIR, and loads once it is set'
+      When call _run_load_without_lib_dir
+      The line 1 of output should equal 'status=1'
+      The line 2 of output should equal 'require_config_file'
+      The stderr should equal 'Error: utils.lib.sh: source init-vars.lib.sh first'
     End
   End
 End

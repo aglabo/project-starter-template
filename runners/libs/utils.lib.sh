@@ -7,9 +7,20 @@
 # This software is released under the MIT License.
 # https://opensource.org/licenses/MIT
 
+# Refuse to load before init-vars.lib.sh. Checked before the guard below, so that
+# sourcing again after init-vars.lib.sh still loads this file
+if [[ -z ${_AGLA_LIB_DIR:-} ]]; then
+  echo "Error: utils.lib.sh: source init-vars.lib.sh first" >&2
+  return 1
+fi
+
 # Guard against double sourcing
-[[ -n ${_UTILS_LIB_SH:-} ]] && return 0
-readonly _UTILS_LIB_SH=1
+[[ -n ${_LIB_UTILS_LOADED:-} ]] && return 0
+readonly _LIB_UTILS_LOADED=1
+
+# normalize_path()
+# shellcheck source=runners/libs/path.lib.sh disable=SC1091 # path.lib.sh is in the same directory as this file
+. "${_AGLA_LIB_DIR}/path.lib.sh"
 
 # Exit code returned by runners when no config file is found (EX_CONFIG, the BSD configuration error code)
 # shellcheck disable=SC2034 # read by the runner scripts that source this file
@@ -58,87 +69,65 @@ resolve_global_configdir() {
 }
 
 #
-# @description Resolve a tool config file.
-#              Use the local config file in the project when it exists,
-#              otherwise use the file under the first global config directory candidate holding it.
-#              Prints nothing when no file is found
-# @arg $1 string Config file path relative to the global config directory
-# @arg $2 string Local config file path relative to PROJECT_ROOT
-# @stdout Path to the config file; nothing when no file is found
-# @exitcode 0 Config file found
-# @exitcode 1 No global config directory exists (and no local config)
-# @exitcode 2 Global config directories exist but none holds the config file
+# @description Print the first path that is an existing file and that normalize_path() accepts.
+#              Rejected paths are skipped; their messages are printed only when nothing is found
+# @arg $@ string Config file paths in lookup order; relative paths are relative to PROJECT_ROOT
+# @stdout Normalized path of the first existing file; nothing when there is none
+# @stderr Error message of normalize_path() for each rejected path, when no file is found
+# @exitcode 0 File found
+# @exitcode 1 No file found
 #
 resolve_config_file() {
-  local __global_relpath="$1"
-  local __local_config="${PROJECT_ROOT}/$2"
-  local __candidate
-  local -a __candidate_list=()
-  local __status=1
+  local __candidate __path
+  local -a __error_list=()
 
-  if [[ -f $__local_config ]]; then
-    echo "$__local_config"
-    return 0
-  fi
-
-  # Read every candidate first: returning early while the producer is still writing causes "Broken pipe"
-  mapfile -t __candidate_list < <(_global_configdir_candidates)
-  for __candidate in ${__candidate_list[@]+"${__candidate_list[@]}"}; do
-    [[ -d $__candidate ]] || continue
-    if [[ -f "${__candidate}/${__global_relpath}" ]]; then
-      echo "${__candidate}/${__global_relpath}"
+  # Read the current values: they may have changed since init_vars() ran
+  init_path_environ
+  for __candidate in "$@"; do
+    # On failure the captured text is the error message
+    if ! __path="$(normalize_path "$__candidate" 2>&1)"; then
+      __error_list+=("$__path")
+    elif [[ -f $__path ]]; then
+      echo "$__path"
       return 0
     fi
-    __status=2
   done
-  return "$__status"
+  [[ ${#__error_list[@]} -eq 0 ]] || printf '%s\n' "${__error_list[@]}" >&2
+  return 1
 }
 
 #
-# @description Resolve a tool config file like resolve_config_file(), and report when there is none
+# @description Resolve a tool config file: the local paths first, then the file under
+#              each global config directory candidate
 # @arg $1 string Config file path relative to the global config directory
-# @arg $2 string Local config file path relative to PROJECT_ROOT
+# @arg $@ string Local config file paths relative to PROJECT_ROOT, in lookup order
 # @stdout Path to the config file; nothing when no file is found
-# @stderr "Error: <not-found message>" when no config file is found
+# @stderr "Error: config file not found: <candidates>" after the messages of resolve_config_file()
 # @exitcode 0 Config file found
-# @exitcode 78 (EXIT_CONFIG_NOT_FOUND) Config file not found
+# @exitcode 78 (EXIT_CONFIG_NOT_FOUND) No candidate is an accessible file
 #
 require_config_file() {
-  local __status=0
-  resolve_config_file "$1" "$2" || __status=$?
-  [[ $__status == 0 ]] && return 0
-  echo "Error: $(format_config_not_found "$__status" "$1" "$2")" >&2
-  return "$EXIT_CONFIG_NOT_FOUND"
-}
-
-#
-# @description Format the not-found message for a config file resolved by resolve_config_file().
-#              Lists the local config path and, depending on the status, the global config file
-#              candidates or the global-configs directory candidates
-# @arg $1 int Exit status of resolve_config_file (1: no global config directory, 2: directories lack the file)
-# @arg $2 string Config file path relative to the global config directory
-# @arg $3 string Local config file path relative to PROJECT_ROOT
-# @stdout The not-found message
-# @exitcode 0 Always
-#
-format_config_not_found() {
-  local __status="$1"
-  local __global_relpath="$2"
-  local __local_config="${PROJECT_ROOT:-}/$3"
-  local __candidates=''
+  local __global_relpath="$1"
+  shift
+  local -a __candidate_list=("$@")
+  local -a __dir_list=()
   local __candidate
-  local __global_desc
+  local __searched=''
+  local __path
 
-  while IFS= read -r __candidate; do
-    [[ $__status == 1 ]] || __candidate="${__candidate}/${__global_relpath}"
-    __candidates="${__candidates:+${__candidates}, }${__candidate}"
-  done < <(_global_configdir_candidates)
+  # Read every directory first: returning early while the producer is still writing causes "Broken pipe"
+  mapfile -t __dir_list < <(_global_configdir_candidates)
+  for __candidate in ${__dir_list[@]+"${__dir_list[@]}"}; do
+    __candidate_list+=("${__candidate}/${__global_relpath}")
+  done
 
-  if [[ $__status == 1 ]]; then
-    __global_desc="no global-configs directory${__candidates:+: ${__candidates}}"
-  else
-    __global_desc="${__candidates:-no global-configs directory}"
-  fi
+  resolve_config_file ${__candidate_list[@]+"${__candidate_list[@]}"} && return 0
 
-  echo "config file not found: ${__local_config} (local), ${__global_desc} (global)"
+  for __candidate in ${__candidate_list[@]+"${__candidate_list[@]}"}; do
+    # A rejected candidate is listed as given
+    __path="$(normalize_path "$__candidate" 2> /dev/null)" || __path="$__candidate"
+    __searched="${__searched:+${__searched}, }${__path}"
+  done
+  echo "Error: config file not found: ${__searched}" >&2
+  return "$EXIT_CONFIG_NOT_FOUND"
 }
