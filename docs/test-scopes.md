@@ -76,13 +76,11 @@ description: テストコードのテスト ID (`T-<scope>-<target>-NN`) が使�
 | `NP`   | `path.lib.sh` `normalize_path()`                |
 | `PAEO` | `args.lib.sh` `parse_args()` の `--`            |
 | `PAPT` | `args.lib.sh` `parse_args()` の素通し           |
-| `RC`   | `utils.lib.sh` `resolve_global_configdir()`     |
-| `RCF`  | `utils.lib.sh` `resolve_config_file()`          |
+| `RCF`  | `utils.lib.sh` `resolve_configs()`              |
 | `RDT`  | `path.lib.sh` `_resolve_dots()`                 |
 | `REV`  | `path.lib.sh` `_resolve_environ()`              |
 | `RGS`  | `get-filelist.unit.spec.sh` `_rgs_write_stub()` |
 | `RLF`  | `get-filelist.lib.sh` `resolve_lint_filelist()` |
-| `RQ`   | `utils.lib.sh` `require_config_file()`          |
 | `TBP`  | `path.lib.sh` `_to_bash_path()`                 |
 | `TSP`  | `get-filelist.lib.sh` `to_slash_path()`         |
 | `XPE`  | `path.lib.sh` `_expand_environ()`               |
