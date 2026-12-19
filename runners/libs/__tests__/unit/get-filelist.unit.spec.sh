@@ -993,6 +993,39 @@ file: README.md"
         End
       End
     End
+    Describe "Given: a git work tree and a glob using braces or brackets"
+      Describe "When: a brace glob is given"
+        Describe "Then: [T-71-07-01] - every alternative is listed"
+          It "[Normal] T-LIB-RLF-65: docs/{guide,note}.md"
+            _gfl_make_files docs/note.md
+            When call _rlf_run 'docs/{guide,note}.md'
+            The status should be success
+            The output should eq "file: ./docs/guide.md
+file: ./docs/note.md"
+          End
+        End
+      End
+
+      Describe "When: a bracket glob is given"
+        Describe "Then: [T-71-07-02] - the matching file is listed"
+          It "[Normal] T-LIB-RLF-66: docs/[g]uide.md"
+            When call _rlf_run 'docs/[g]uide.md'
+            The status should be success
+            The output should eq "file: ./docs/guide.md"
+          End
+        End
+      End
+
+      Describe "When: a brace glob matches a gitignored file"
+        Describe "Then: [T-71-07-03] - the gitignored file is not listed"
+          It "[Edge] T-LIB-RLF-67: {README,ignored}.md"
+            When call _rlf_run '{README,ignored}.md'
+            The status should be success
+            The output should eq "file: ./README.md"
+          End
+        End
+      End
+    End
     Describe "Given: a git work tree and an empty argument"
       Describe "When: the path is the empty string"
         Describe "Then: [T-71-04-02] - it fails as a nonexistent path"
