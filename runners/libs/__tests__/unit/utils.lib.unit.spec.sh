@@ -113,26 +113,26 @@ Describe 'utils.lib.sh'
 
     Describe 'When: Normal cases'
       It '[Normal] T-LIB-RCF-01: returns the first path when it exists'
-        When call _run_resolve_configs 'tool.yaml' 'configs/tool.yaml'
+        When call _run_resolve_configs skip 'tool.yaml' 'configs/tool.yaml'
         The output should equal "${_RCF_PROJECT}/tool.yaml"
         The status should be success
       End
 
       It '[Normal] T-LIB-RCF-02: returns a later path when the earlier ones are absent'
-        When call _run_resolve_configs 'none.yaml' 'configs/tool.yaml'
+        When call _run_resolve_configs skip 'none.yaml' 'configs/tool.yaml'
         The output should equal "${_RCF_PROJECT}/configs/tool.yaml"
         The status should be success
       End
 
       It '[Normal] T-LIB-RCF-08: expands ${XDG_CONFIG_HOME}'
-        When call _run_resolve_configs 'none.yaml' "$_RCF_XDG_CANDIDATE" "$_RCF_HOME_CANDIDATE"
+        When call _run_resolve_configs skip 'none.yaml' "$_RCF_XDG_CANDIDATE" "$_RCF_HOME_CANDIDATE"
         The output should equal "${_RCF_XDG}/global-configs/${_RCF_GLOBAL_RELPATH}"
         The status should be success
       End
 
       It '[Normal] T-LIB-RCF-09: expands ${HOME} when XDG_CONFIG_HOME lacks the file'
         export XDG_CONFIG_HOME="${_RCF_HOME}/.config/missing"
-        When call _run_resolve_configs "$_RCF_XDG_CANDIDATE" "$_RCF_HOME_CANDIDATE"
+        When call _run_resolve_configs skip "$_RCF_XDG_CANDIDATE" "$_RCF_HOME_CANDIDATE"
         The output should equal "${_RCF_HOME}/.config/global-configs/${_RCF_GLOBAL_RELPATH}"
         The status should be success
       End
@@ -140,14 +140,14 @@ Describe 'utils.lib.sh'
 
     Describe 'When: No config file'
       It '[Error] T-LIB-RCF-04: prints an empty string and returns 78 when no path exists'
-        When call _run_resolve_configs 'none.yaml' 'none2.yaml'
+        When call _run_resolve_configs skip 'none.yaml' 'none2.yaml'
         The output should equal ""
         The stderr should be blank
         The status should equal 78
       End
 
       It '[Error] T-LIB-RCF-07: returns 78 without a message when every path is rejected'
-        When call _run_resolve_configs '../tool.yaml' "${_RCF_SIBLING}/tool.yaml"
+        When call _run_resolve_configs skip '../tool.yaml' "${_RCF_SIBLING}/tool.yaml"
         The output should equal ""
         The stderr should be blank
         The status should equal 78
@@ -156,18 +156,18 @@ Describe 'utils.lib.sh'
 
     Describe 'When: Edge cases'
       It '[Edge] T-LIB-RCF-03: skips a directory'
-        When call _run_resolve_configs 'configs' 'tool.yaml'
+        When call _run_resolve_configs skip 'configs' 'tool.yaml'
         The output should equal "${_RCF_PROJECT}/tool.yaml"
       End
 
       It '[Edge] T-LIB-RCF-05: returns 78 without arguments'
-        When call _run_resolve_configs
+        When call _run_resolve_configs skip
         The output should equal ""
         The status should equal 78
       End
 
       It '[Edge] T-LIB-RCF-06: skips a rejected path and returns a later one'
-        When call _run_resolve_configs "${_RCF_SIBLING}/tool.yaml" 'tool.yaml'
+        When call _run_resolve_configs skip "${_RCF_SIBLING}/tool.yaml" 'tool.yaml'
         The output should equal "${_RCF_PROJECT}/tool.yaml"
         The stderr should be blank
         The status should be success
@@ -175,16 +175,99 @@ Describe 'utils.lib.sh'
 
       It '[Edge] T-LIB-RCF-10: skips a path with an unset variable'
         unset XDG_CONFIG_HOME
-        When call _run_resolve_configs "$_RCF_XDG_CANDIDATE" "$_RCF_HOME_CANDIDATE"
+        When call _run_resolve_configs skip "$_RCF_XDG_CANDIDATE" "$_RCF_HOME_CANDIDATE"
         The output should equal "${_RCF_HOME}/.config/global-configs/${_RCF_GLOBAL_RELPATH}"
         The stderr should be blank
         The status should be success
       End
 
       It '[Edge] T-LIB-RCF-11: follows the given order, not the kind of path'
-        When call _run_resolve_configs "$_RCF_XDG_CANDIDATE" 'tool.yaml'
+        When call _run_resolve_configs skip "$_RCF_XDG_CANDIDATE" 'tool.yaml'
         The output should equal "${_RCF_XDG}/global-configs/${_RCF_GLOBAL_RELPATH}"
       End
+    End
+  End
+
+  #
+  # strict mode: a rejected path is an error
+  #
+  Describe 'T-LIB-RCS: resolve_configs strict'
+    Before '_setup_config_path_fixture'
+
+    Describe 'When: Normal cases'
+      It '[Normal] T-LIB-RCS-01: returns the first existing file'
+        When call _run_resolve_configs strict 'none.yaml' 'tool.yaml'
+        The output should equal "${_RCF_PROJECT}/tool.yaml"
+        The status should be success
+      End
+
+      It '[Normal] T-LIB-RCS-02: returns 78 without a message when no path exists'
+        When call _run_resolve_configs strict 'none.yaml' 'none2.yaml'
+        The output should equal ""
+        The stderr should be blank
+        The status should equal 78
+      End
+    End
+
+    Describe 'When: Error cases'
+      It '[Error] T-LIB-RCS-03: returns 1 and shows a rejected path, without trying later ones'
+        When call _run_resolve_configs strict "${_RCF_SIBLING}/tool.yaml" 'tool.yaml'
+        The output should equal ""
+        The stderr should equal "Error: path not accessible: ${_RCF_SIBLING}/tool.yaml"
+        The status should equal 1
+      End
+
+      It '[Error] T-LIB-RCS-04: returns 1 for a Japanese directory name'
+        When call _run_resolve_configs strict '日本語/tool.yaml' 'tool.yaml'
+        The stderr should equal 'Error: invalid path: 日本語/tool.yaml'
+        The status should equal 1
+      End
+
+      It '[Error] T-LIB-RCS-05: returns 1 for an empty path'
+        When call _run_resolve_configs strict '' 'tool.yaml'
+        The stderr should equal 'Error: invalid path: '
+        The status should equal 1
+      End
+
+      It '[Error] T-LIB-RCS-06: returns 1 for an unknown mode'
+        When call _run_resolve_configs 'tool.yaml'
+        The stderr should equal 'Error: invalid mode: tool.yaml'
+        The status should equal 1
+      End
+    End
+
+    Describe 'When: Edge cases'
+      It '[Edge] T-LIB-RCS-07: skips a path with an unset variable'
+        unset XDG_CONFIG_HOME
+        When call _run_resolve_configs strict "$_RCF_XDG_CANDIDATE" "$_RCF_HOME_CANDIDATE"
+        The output should equal "${_RCF_HOME}/.config/global-configs/${_RCF_GLOBAL_RELPATH}"
+        The stderr should be blank
+        The status should be success
+      End
+
+      It '[Edge] T-LIB-RCS-08: skips a path with a relative variable value'
+        export XDG_CONFIG_HOME='relative/config'
+        When call _run_resolve_configs strict "$_RCF_XDG_CANDIDATE" 'tool.yaml'
+        The output should equal "${_RCF_PROJECT}/tool.yaml"
+        The stderr should be blank
+      End
+    End
+  End
+
+  #
+  # Print the missing-config message and pass the status through
+  #
+  Describe 'T-LIB-RCE: report_config_error()'
+    It '[Error] T-LIB-RCE-01: shows the file name for 78'
+      When call report_config_error 78 tool.yaml
+      The stderr should equal 'Error: config file not found: tool.yaml'
+      The status should equal 78
+    End
+
+    It '[Error] T-LIB-RCE-02: adds no message for another status'
+      When call report_config_error 1 tool.yaml
+      The stderr should be blank
+      The status should equal 1
     End
   End
 

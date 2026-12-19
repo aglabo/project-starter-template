@@ -402,15 +402,15 @@ Describe "T-RUN-TXL: run-textlint.sh main()"
     BeforeEach '_txl_remove_configs'
 
     Describe "When: main is called without a path"
-      Describe "Then: [T-01-02-02] - textlint runs without --config"
-        It "[Error] T-RUN-TXL-04: no --config and no message"
+      Describe "Then: [T-01-02-02] - textlint is not run"
+        It "[Error] T-RUN-TXL-04: returns 78 with the file name"
           HOME="${_TXL_TMP}/home"
           XDG_CONFIG_HOME=''
           _txl_touch README.md
           When call _txl_run_main
-          The status should be success
-          The output should eq '[--cache][--cache-location][.cache/textlint/textlintcache][./README.md]'
-          The error should eq ''
+          The status should eq 78
+          The output should eq ''
+          The error should eq 'Error: config file not found: textlintrc.yaml'
         End
       End
     End

@@ -170,13 +170,13 @@ Describe 'T-RUN-MBL: run-betterleaks.sh main()'
       The status should equal 1
     End
 
-    It "[Error] T-RUN-MBL-06: no config locally or globally -> betterleaks runs without --config"
+    It "[Error] T-RUN-MBL-06: no config locally or globally -> returns 78, betterleaks not called"
       XDG_CONFIG_HOME="${_TEST_DIR}/xdg"
       HOME="${_TEST_DIR}/home"
       When call _run_main
-      The status should equal 0
-      The stderr should equal ""
-      The contents of file "${_STUB_LOG}" should equal "$(printf '%s\n' filesystem --no-banner --redact --exit-code=1 .)"
+      The status should equal 78
+      The stderr should equal "Error: config file not found: betterleaks.toml"
+      The contents of file "${_STUB_LOG}" should equal ""
     End
 
     It "[Error] T-RUN-MBL-09: main a b with betterleaks returning 1 -> one call, returns 1"

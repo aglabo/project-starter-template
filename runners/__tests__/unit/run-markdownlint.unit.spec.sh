@@ -315,15 +315,15 @@ Describe "T-RUN-MDL: run-markdownlint.sh main()"
     BeforeEach '_mdl_remove_configs'
 
     Describe "When: main is called with an existing path"
-      Describe "Then: [T-01-02-04] - markdownlint runs without --config"
-        It "[Error] T-RUN-MDL-04: no --config and no message"
+      Describe "Then: [T-01-02-04] - markdownlint is not run"
+        It "[Error] T-RUN-MDL-04: returns 78 with the file name"
           HOME="${_MDL_TMP}/home"
           XDG_CONFIG_HOME=''
           _mdl_touch draft.md
           When call _mdl_run_main draft.md
-          The status should be success
-          The output should eq '[--no-globs][:draft.md]'
-          The error should eq ''
+          The status should eq 78
+          The output should eq ''
+          The error should eq 'Error: config file not found: .markdownlint-cli2.yaml'
         End
       End
     End

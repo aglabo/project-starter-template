@@ -132,23 +132,23 @@ Describe 'T-RUN-MAL: run-actionlint.sh main()'
       The line 3 of contents of file "${_STUB_LOG}" should equal "a.yml"
     End
 
-    It "[Edge] T-RUN-MAL-06: no config locally or globally -> arbitre runs without --config-file"
+    It "[Error] T-RUN-MAL-06: no config locally or globally -> returns 78, arbitre not called"
       XDG_CONFIG_HOME="${_TEST_DIR}/xdg"
       HOME="${_TEST_DIR}/home"
       When call _run_main a.yml
-      The status should equal 0
-      The stderr should equal ""
-      The contents of file "${_STUB_LOG}" should equal "a.yml"
+      The status should equal 78
+      The stderr should equal "Error: config file not found: arbitre.yaml"
+      The contents of file "${_STUB_LOG}" should equal ""
     End
 
-    It "[Edge] T-RUN-MAL-12: arbitre.yaml directly under XDG_CONFIG_HOME -> not searched"
+    It "[Error] T-RUN-MAL-12: arbitre.yaml directly under XDG_CONFIG_HOME -> not searched"
       XDG_CONFIG_HOME="${_TEST_DIR}/xdg"
       HOME="${_TEST_DIR}/home"
       mkdir -p "${_TEST_DIR}/xdg"
       : > "${_TEST_DIR}/xdg/arbitre.yaml"
       When call _run_main a.yml
-      The status should equal 0
-      The contents of file "${_STUB_LOG}" should equal "a.yml"
+      The status should equal 78
+      The stderr should equal "Error: config file not found: arbitre.yaml"
     End
   End
 
