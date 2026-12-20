@@ -93,7 +93,7 @@ _setup_wsl_path_probe() {
 # @description Remove the stub environment created by _setup_wsl_path_probe()
 # @arg none
 # @return 0 always
-# @sideeffect _STUB_DIR is deleted and the stub variables are unset
+# @sideeffect Deletes _STUB_DIR and removes the stub variables
 #
 _teardown_wsl_path_probe() {
   remove_temp_dir _STUB_DIR
@@ -127,7 +127,7 @@ _setup_failing_wsl_exe_stub() {
 # @description Remove the wsl.exe stub function
 # @arg none
 # @return 0 always
-# @sideeffect The wsl.exe shell function is undefined
+# @sideeffect Removes the wsl.exe shell function
 #
 _teardown_wsl_exe_stub() {
   unset -f wsl.exe
@@ -182,7 +182,7 @@ _setup_fake_wsl() {
 # @description Clean up the fake WSL created by _setup_fake_wsl()
 # @arg none
 # @return 0 always
-# @sideeffect _FMW_STUB_DIR is deleted, wsl.exe is undefined and the stub variables are unset
+# @sideeffect Deletes _FMW_STUB_DIR, removes wsl.exe and removes the stub variables
 #
 _teardown_fake_wsl() {
   remove_temp_dir _FMW_STUB_DIR
@@ -267,9 +267,12 @@ Describe 'wsl.lib.sh'
 
   #
   # Runs a script on WSL. Variables holding Windows-side paths are not passed through;
-  # only SKIP_INTEGRATION_TESTS is passed via env(1)
+  # only the test mode variables are passed via env(1): SKIP_INTEGRATION_TESTS always,
+  # INTEGRATION_TEST when set and non-empty
   #
   Describe 'T-LIB-EIW: exec_in_wsl()'
+    # An inherited INTEGRATION_TEST would add an element to the expected argv
+    Before 'unset INTEGRATION_TEST'
     After '_teardown_wsl_exe_stub'
 
     Describe 'When: Normal cases'
@@ -280,6 +283,16 @@ Describe 'wsl.lib.sh'
         SKIP_INTEGRATION_TESTS=0
         When call exec_in_wsl "$_EIW_WIN_CWD" "$_EIW_SCRIPT" 'foo.spec.sh' '--repair'
         The output should equal "[--cd][${_EIW_WIN_CWD}][-e][env][SKIP_INTEGRATION_TESTS=0][bash][${_EIW_SCRIPT}][foo.spec.sh][--repair]"
+        The status should be success
+      End
+
+      It '[Normal] T-LIB-EIW-04: passes INTEGRATION_TEST after SKIP_INTEGRATION_TESTS, before bash'
+        # shellcheck disable=SC2034 # Read by exec_in_wsl()
+        SKIP_INTEGRATION_TESTS=1
+        # shellcheck disable=SC2034 # Read by exec_in_wsl()
+        INTEGRATION_TEST=1
+        When call exec_in_wsl "$_EIW_WIN_CWD" "$_EIW_SCRIPT" 'unit'
+        The output should equal "[--cd][${_EIW_WIN_CWD}][-e][env][SKIP_INTEGRATION_TESTS=1][INTEGRATION_TEST=1][bash][${_EIW_SCRIPT}][unit]"
         The status should be success
       End
     End
@@ -300,6 +313,15 @@ Describe 'wsl.lib.sh'
         unset SKIP_INTEGRATION_TESTS
         When call exec_in_wsl "$_EIW_WIN_CWD" "$_EIW_SCRIPT"
         The output should equal "[--cd][${_EIW_WIN_CWD}][-e][env][SKIP_INTEGRATION_TESTS=1][bash][${_EIW_SCRIPT}]"
+        The status should be success
+      End
+
+      It '[Edge] T-LIB-EIW-05: passes an INTEGRATION_TEST holding a space and a semicolon as one argument'
+        unset SKIP_INTEGRATION_TESTS
+        # shellcheck disable=SC2034 # Read by exec_in_wsl()
+        INTEGRATION_TEST='a b;c'
+        When call exec_in_wsl "$_EIW_WIN_CWD" "$_EIW_SCRIPT"
+        The output should equal "[--cd][${_EIW_WIN_CWD}][-e][env][SKIP_INTEGRATION_TESTS=1][INTEGRATION_TEST=a b;c][bash][${_EIW_SCRIPT}]"
         The status should be success
       End
     End
@@ -329,7 +351,7 @@ Describe 'wsl.lib.sh'
       End
     End
 
-    # Return only the uncallable ones. Must not report available commands mixed in
+    # Return only the ones that cannot be called. Must not report available commands mixed in
     Describe 'When: Error cases'
       It '[Error] T-LIB-FMW-03: outputs only the commands missing inside WSL'
         When call find_missing_wsl_commands "${_FMW_ONE_MISSING_COMMANDS[@]}"
