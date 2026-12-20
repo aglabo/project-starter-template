@@ -10,6 +10,11 @@ title = "BetterLeaks config"
 
 minVersion = "2.0.0"
 
+# skip the git internals; commits are scanned by --staged and --outgoing
+prefilter = '''
+matchesAny(attributes["path"], [`(?:^|/)\.git/`])
+'''
+
 # use betterleaks built-in rules (a config without rules detects nothing)
 [extend]
 useDefault = true
