@@ -139,10 +139,6 @@ _gfl_run_excluding() {
   )
 }
 
-# @description Succeed when a backslash is not a path separator (anywhere but Windows)
-_gfl_no_backslash_paths() {
-  [[ ! -d "${_RGS_TMP}\root" ]]
-}
 
 # Stub rg prefix: the listing call (--files) succeeds with one path; the filter call falls through
 _GFL_LISTING_OK='[[ $1 == --files ]] && { echo a/__tests__/unit/x.spec.sh; exit 0; }; '
@@ -632,7 +628,6 @@ Describe 'T-LIB-RLF: resolve_lint_filelist()'
         Describe "Then: [T-01-07-04] - the files of the directory are listed"
           It "[Edge] T-LIB-RLF-52: the files of the directory are listed"
             _gfl_make_files docs/sub/deep.md
-            Skip if 'backslash is not a path separator' _gfl_no_backslash_paths
             When call _gfl_run_excluding 'docs\sub' '!CHANGELOG.md'
             The status should be success
             The output should eq "./docs/sub/deep.md"
@@ -645,7 +640,6 @@ Describe 'T-LIB-RLF: resolve_lint_filelist()'
         Describe "Then: [T-01-07-05] - the named file is listed"
           It "[Edge] T-LIB-RLF-53: the named file is listed"
             _gfl_make_files docs/guide.md
-            Skip if 'backslash is not a path separator' _gfl_no_backslash_paths
             When call _gfl_run_excluding 'docs\guide.md' '!CHANGELOG.md'
             The status should be success
             The output should eq "./docs/guide.md"

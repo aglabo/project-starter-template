@@ -488,6 +488,7 @@ _add_exclusion() {
 
 #
 # @description Sort lint arguments into options, exclusions and positive arguments.
+#   Backslash separators of positive arguments become '/' here, before any file test.
 #   Works on the caller's `__globs` and `__positives` arrays through dynamic scope.
 # @arg $1 string Space-separated options that take a value
 # @arg $@ Lint arguments
@@ -509,7 +510,7 @@ _split_lint_args() {
     case "$__arg" in
       '!'* | '#'*) _add_exclusion "$__arg" || return 1 ;;
       -?*) LINT_OPTIONS+=("$__arg") ;;
-      *) __positives+=("$__arg") ;;
+      *) __positives+=("${__arg//\\//}") ;;
     esac
   done
 }
@@ -584,7 +585,8 @@ _select_lint_files() {
 #
 # @description Resolve the arguments of a lint runner into options and a list of files to lint.
 #   Call it in the current shell (not in $(...)): the results are returned in global variables.
-#   - An existing file is listed as given, whether or not it is gitignored.
+#   - Backslashes in a file, directory or glob argument are read as '/'.
+#   - An existing file is listed as given (apart from that), whether or not it is gitignored.
 #   - A glob (anchored at the working directory) or a directory (its *.md files) contributes
 #     the files that rg does not ignore, ./-prefixed and sorted, after the named files.
 #     Hidden files are included; .git and node_modules are not.
