@@ -38,7 +38,7 @@ PARSED_ARGS=()
 # Spec file paths produced by resolve_spec_files()
 RESOLVED_SPEC_FILES=()
 
-# Glob arguments that matched no spec file, collected by resolve_spec_files()
+# Glob and directory arguments that matched no spec file, collected by resolve_spec_files()
 UNMATCHED_SPEC_GLOBS=()
 
 # Argument resolve_spec_files() rejected (set when it returns 2)
@@ -114,8 +114,7 @@ expand_spec_glob() {
     cd "$SPEC_SEARCH_ROOT" || exit 2
     compgen -G "$norm_pattern" 2> /dev/null || true
   ) || return 2
-  mapfile -t matches <<< "$found"
-  _drop_empty_mapfile matches
+  _lines_to_array matches "$found"
 
   local f path
   for f in ${matches[@]+"${matches[@]}"}; do
@@ -124,6 +123,34 @@ expand_spec_glob() {
     [[ "/${path}/" == */node_modules/* ]] && continue
     printf '%s\n' "$path"
   done
+}
+
+#
+# @description Check if argument is a directory, relative to SPEC_SEARCH_ROOT
+# @arg $1 string Argument to check
+# @exitcode 0 if directory, 1 otherwise
+#
+is_spec_dir() {
+  local dir
+  dir=$(to_slash_path "$1")
+  (cd "$SPEC_SEARCH_ROOT" && [[ -d $dir ]])
+}
+
+#
+# @description Expand a directory to the spec files under it, recursively.
+#   Files under a node_modules directory are excluded (by get_filelist).
+# @arg $1 string Directory, relative to SPEC_SEARCH_ROOT
+# @stdout Sorted spec file paths, prefixed with the directory; nothing when it holds none
+# @exitcode 0 on success, including when there is no spec file
+# @exitcode non-zero when the listing fails
+#
+expand_spec_dir() {
+  local dir list
+  dir=$(to_slash_path "$1")
+  dir="${dir%/}"
+  list=$(cd "$SPEC_SEARCH_ROOT" && get_filelist "$dir" "*.spec.sh") || return
+  list=$(LC_ALL=C sort <<< "$list") || return
+  _print_prefixed "${dir}/" "$list"
 }
 
 #
@@ -174,20 +201,21 @@ _parse_args() {
 }
 
 #
-# @description Resolve spec files from arguments (handles test types, globs, spec files).
+# @description Resolve spec files from arguments (handles test types, globs, spec files,
+#              directories).
 #              Must be called in the caller's own shell: the result is a global, never
 #              stdout, because the `system` type also has to set SKIP_INTEGRATION_TESTS
 #              and a subshell would discard that assignment
 #              Writes nothing to stderr; the caller reports errors and warnings
 # @arg $@ Command line arguments (a test type with optional filters, or one or more
-#         spec files / glob patterns)
+#         spec files / glob patterns / directories)
 # @sideeffect Sets RESOLVED_SPEC_FILES to the resolved spec file paths (empty on no match)
-# @sideeffect Sets UNMATCHED_SPEC_GLOBS to the glob arguments that matched nothing
+# @sideeffect Sets UNMATCHED_SPEC_GLOBS to the glob and directory arguments that matched nothing
 # @sideeffect Sets UNKNOWN_SPEC_ARG to the rejected argument (exit code 2)
 # @sideeffect Sets SKIP_INTEGRATION_TESTS=0 for the `system` test type
 # @exitcode 0 on success (RESOLVED_SPEC_FILES may be empty)
 # @exitcode 1 no arguments given
-# @exitcode 2 an argument is neither a test type, a spec file nor a glob
+# @exitcode 2 an argument is not a test type, spec file, glob or directory
 # @exitcode 3 spec discovery failed (the cause is already on stderr)
 #
 resolve_spec_files() {
@@ -210,19 +238,21 @@ resolve_spec_files() {
   # Capture first: mapfile < <(...) would succeed even when discovery fails
   local found
   found=$(get_spec_files "$test_type" "$@") || return 3
-  mapfile -t RESOLVED_SPEC_FILES <<< "$found"
-  _drop_empty_mapfile RESOLVED_SPEC_FILES
+  _lines_to_array RESOLVED_SPEC_FILES "$found"
   return 0
 }
 
 #
-# @description Resolve spec file and glob arguments into RESOLVED_SPEC_FILES
-# @arg $@ Spec file paths or glob patterns
+# @description Resolve spec file, glob and directory arguments into RESOLVED_SPEC_FILES,
+#   in argument order. A directory is relative to SPEC_SEARCH_ROOT. It is expanded into
+#   its spec files, or kept as one element when SHELLSPEC_KEEP_DIR is exactly 1, which
+#   keeps the ShellSpec argument list short (kcov aborts on a long one).
+# @arg $@ Spec file paths, glob patterns or directories
 # @sideeffect Appends to RESOLVED_SPEC_FILES, which the caller clears first (empty on error)
-# @sideeffect Appends globs that matched nothing to UNMATCHED_SPEC_GLOBS
+# @sideeffect Appends globs and expanded directories that matched nothing to UNMATCHED_SPEC_GLOBS
 # @sideeffect Sets UNKNOWN_SPEC_ARG to the rejected argument (exit code 2)
-# @exitcode 0 on success, 2 on an argument that is neither a spec file nor a glob
-# @exitcode 3 when glob expansion fails
+# @exitcode 0 on success, 2 on an argument that is not a spec file, glob or directory
+# @exitcode 3 when glob or directory expansion fails
 #
 _resolve_spec_paths() {
   local arg
@@ -232,34 +262,42 @@ _resolve_spec_paths() {
     # A glob also ends in .spec.sh, so test for it before the plain spec file
     if is_spec_glob "$arg"; then
       found=$(expand_spec_glob "$arg") || return 3
-      mapfile -t matches <<< "$found"
-      _drop_empty_mapfile matches
-      if [[ ${#matches[@]} -eq 0 ]]; then
-        UNMATCHED_SPEC_GLOBS+=("$arg")
-        continue
-      fi
-      RESOLVED_SPEC_FILES+=("${matches[@]}")
     elif is_spec_file "$arg"; then
       RESOLVED_SPEC_FILES+=("$arg")
+      continue
+    elif is_spec_dir "$arg"; then
+      if [[ ${SHELLSPEC_KEEP_DIR:-} == 1 ]]; then
+        RESOLVED_SPEC_FILES+=("$(to_slash_path "$arg")")
+        continue
+      fi
+      found=$(expand_spec_dir "$arg") || return 3
     else
       UNKNOWN_SPEC_ARG="$arg"
       RESOLVED_SPEC_FILES=()
       return 2
     fi
+
+    _lines_to_array matches "$found"
+    if [[ ${#matches[@]} -eq 0 ]]; then
+      UNMATCHED_SPEC_GLOBS+=("$arg")
+      continue
+    fi
+    RESOLVED_SPEC_FILES+=("${matches[@]}")
   done
 }
 
 #
-# @description Normalize a mapfile result: a producer emitting a bare newline
-#              leaves mapfile with a single empty element, which is not a spec file
-# @arg $1 Name of the array to normalize
-# @sideeffect Empties the named array when it holds one empty element
+# @description Store the lines of a string in an array. An empty string gives an empty
+#              array, not the single empty element that mapfile would leave
+# @arg $1 Name of the array to set
+# @arg $2 string Newline-separated lines
+# @sideeffect Replaces the named array
 #
-_drop_empty_mapfile() {
+_lines_to_array() {
   local -n ref_array=$1
-  if [[ ${#ref_array[@]} -eq 1 && -z ${ref_array[0]} ]]; then
-    ref_array=()
-  fi
+  ref_array=()
+  # shellcheck disable=SC2034 # nameref: the caller reads the array
+  [[ -z $2 ]] || mapfile -t ref_array <<< "$2"
 }
 
 #
@@ -281,6 +319,40 @@ run_shellspec() {
 }
 
 #
+# @description Split the arguments into targets and ShellSpec options. Targets come first,
+#              so everything from the first option onward is an option (its values must not
+#              be mistaken for targets). Works on the caller's `targets` and `options`
+#              arrays through dynamic scope
+# @arg $@ Command line arguments without the options of _parse_args()
+# @sideeffect Appends to targets and options
+#
+_split_targets() {
+  local arg seen_option=0
+  for arg in "$@"; do
+    [[ $seen_option -eq 0 && $arg == -* ]] && seen_option=1
+    if [[ $seen_option -eq 1 ]]; then
+      options+=("$arg")
+    else
+      targets+=("$arg")
+    fi
+  done
+}
+
+#
+# @description Print the message for a failure of resolve_spec_files()
+# @arg $1 number Non-zero status of resolve_spec_files()
+# @stderr Error: line for the status
+# @exitcode 0 always
+#
+_report_resolve_error() {
+  case "$1" in
+    1) printf 'Error: No arguments given.\n' >&2 ;;
+    3) printf 'Error: Spec file discovery failed.\n' >&2 ;;
+    *) printf "Error: Unknown argument '%s'. Expected a test type, spec file, directory, or glob pattern.\n" "$UNKNOWN_SPEC_ARG" >&2 ;;
+  esac
+}
+
+#
 # @description Main entry point for running ShellSpec tests
 # @arg $@ Command line arguments (test type, paths and options)
 # @stderr Errors for invalid arguments; warnings when no spec file is found
@@ -293,6 +365,8 @@ run_shellspec() {
 #   main all                          # Run all tests
 #   main "runners/libs/__tests__/unit/*.spec.sh"  # Run spec glob
 #   main a.unit.spec.sh b.unit.spec.sh  # Run several spec files
+#   main runners/libs/__tests__       # Run the spec files under a directory
+#   SHELLSPEC_KEEP_DIR=1 main skills  # Hand the directory itself to ShellSpec
 #   main test.spec.sh --repair        # Run with ShellSpec options
 #
 main() {
@@ -300,18 +374,8 @@ main() {
   # result in PARSED_ARGS precisely so that SKIP_INTEGRATION_TESTS survives
   _parse_args "$@" || exit 1
 
-  # Targets come first, so everything from the first option onward is a
-  # ShellSpec option (its values must not be mistaken for targets)
   local -a targets=() options=()
-  local arg seen_option=0
-  for arg in ${PARSED_ARGS[@]+"${PARSED_ARGS[@]}"}; do
-    [[ $seen_option -eq 0 && $arg == -* ]] && seen_option=1
-    if [[ $seen_option -eq 1 ]]; then
-      options+=("$arg")
-    else
-      targets+=("$arg")
-    fi
-  done
+  _split_targets ${PARSED_ARGS[@]+"${PARSED_ARGS[@]}"}
 
   # No target named (`pnpm run test:sh` passes none, and so does an
   # options-only invocation): run the whole suite
@@ -320,21 +384,10 @@ main() {
   # Likewise called directly: the `system` type sets SKIP_INTEGRATION_TESTS
   local status=0
   resolve_spec_files "${targets[@]}" || status=$?
-  case "$status" in
-    0) ;;
-    1)
-      printf 'Error: No arguments given.\n' >&2
-      exit 1
-      ;;
-    3)
-      printf 'Error: Spec file discovery failed.\n' >&2
-      exit 1
-      ;;
-    *)
-      printf "Error: Unknown argument '%s'. Expected a test type, spec file, or glob pattern.\n" "$UNKNOWN_SPEC_ARG" >&2
-      exit 1
-      ;;
-  esac
+  if [[ $status -ne 0 ]]; then
+    _report_resolve_error "$status"
+    exit 1
+  fi
 
   local glob
   for glob in ${UNMATCHED_SPEC_GLOBS[@]+"${UNMATCHED_SPEC_GLOBS[@]}"}; do
