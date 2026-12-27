@@ -3,10 +3,13 @@ arbitre
 CONV
 Fxvq
 gha
+kcov
+PATHCONV
 reinit
 shdoc
 shellspecrc
 textconv
+TMPBASE
 uncallable
 undefine
 unset

@@ -8,15 +8,15 @@ description: テストコードのテスト ID (`T-<scope>-<target>-NN`) が使�
 このリポジトリは Deckrd のモジュール構成を採らないため、テスト ID の `scope` をこの表で宣言する。
 テスト ID の書式は `T-<scope>-<target>-<連番>` とし、グループ名が `T-<scope>-<target>` を、ケース名が連番付きの ID を宣言する。
 
-| `test_scope` | 対象                        | `owns`                                                                                    |
-| ------------ | --------------------------- | ----------------------------------------------------------------------------------------- |
-| `RUN`        | ランナースクリプト          | `runners/*.sh`, `runners/__tests__/**`                                                    |
-| `EXE`        | ShellSpec 実行スクリプト    | `runners/exec/**`                                                                         |
-| `LIB`        | ランナー共有ライブラリ      | `runners/libs/**`                                                                         |
-| `SCR`        | 開発用スクリプト (greeting) | `scripts/greeting.sh`, `scripts/__tests__/unit/greeting.unit.spec.sh`                     |
-| `BV`         | バージョン更新スクリプト    | `scripts/bump-version.sh`, `scripts/__tests__/unit/bump-version.unit.spec.sh`             |
-| `PCM`        | コミットメッセージ生成      | `scripts/prepare-commit-msg.sh`, `scripts/__tests__/unit/prepare-commit-msg.unit.spec.sh` |
-| `SDE`        | 開発環境セットアップ        | `scripts/setup-dev-env.sh`, `scripts/__tests__/unit/setup-dev-env.unit.spec.sh`           |
+| `test_scope` | 対象                        | `owns`                                                                                      |
+| ------------ | --------------------------- | ------------------------------------------------------------------------------------------- |
+| `RUN`        | ランナースクリプト          | `runners/*.sh`, `runners/__tests__/**`                                                      |
+| `EXE`        | ShellSpec 実行スクリプト    | `runners/exec/**`                                                                           |
+| `LIB`        | ランナー共有ライブラリ      | `runners/libs/**`                                                                           |
+| `SCR`        | 開発用スクリプト (greeting) | `scripts/greeting.sh`, `scripts/__tests__/unit/greeting.unit.spec.sh`                       |
+| `BV`         | バージョン更新スクリプト    | `scripts/bump-version.sh`, `scripts/__tests__/unit/bump-version.unit.spec.sh`               |
+| `PCM`        | コミットメッセージ生成      | `scripts/prepare-commit-msg.sh`, `scripts/__tests__/unit/prepare-commit-msg.*.unit.spec.sh` |
+| `SDE`        | 開発環境セットアップ        | `scripts/setup-dev-env.sh`, `scripts/__tests__/unit/setup-dev-env.*.unit.spec.sh`           |
 
 ## RUN
 
@@ -27,6 +27,7 @@ description: テストコードのテスト ID (`T-<scope>-<target>-NN`) が使�
 | `CWR` | `run-shellspec.sh` `check_wsl_ready()` |
 | `MAL` | `run-actionlint.sh` `main()`           |
 | `MBL` | `run-betterleaks.sh` `main()`          |
+| `MGL` | `run-ghalint.sh` `main()`              |
 | `MDL` | `run-markdownlint.sh` `main()`         |
 | `MSC` | `run-shellcheck.sh` `main()`           |
 | `MSL` | `run-shellspec.sh` `main()`            |
@@ -37,55 +38,62 @@ description: テストコードのテスト ID (`T-<scope>-<target>-NN`) が使�
 
 ### テスト対象の略語
 
-| 略語  | 対象                   |
-| ----- | ---------------------- |
-| `ESG` | `expand_spec_glob()`   |
-| `GSF` | `get_spec_files()`     |
-| `ISF` | `is_spec_file()`       |
-| `ISG` | `is_spec_glob()`       |
-| `ITT` | `is_test_type()`       |
-| `MRS` | `main()`               |
-| `PO`  | `_parse_args()`        |
-| `RSF` | `resolve_spec_files()` |
+| 略語  | 対象                    |
+| ----- | ----------------------- |
+| `ESG` | `expand_spec_glob()`    |
+| `GSF` | `get_spec_files()`      |
+| `ISF` | `is_spec_file()`        |
+| `ISG` | `is_spec_glob()`        |
+| `ITT` | `is_test_type()`        |
+| `MRS` | `main()`                |
+| `PO`  | `_parse_args()`         |
+| `RSF` | `resolve_spec_files()`  |
+| `SPE` | `_resolve_spec_paths()` |
+| `TM`  | テストモードの変数      |
 
 ## LIB
 
 ### テスト対象の略語
 
-| 略語   | 対象                                            |
-| ------ | ----------------------------------------------- |
-| `ANC`  | `path.lib.sh` `_anchor_path()`                  |
-| `ATF`  | `get-filelist.lib.sh` `args_to_filter()`        |
-| `EC`   | `utils.lib.sh` 終了コード定数                   |
-| `EIW`  | `wsl.lib.sh` `exec_in_wsl()`                    |
-| `FMW`  | `wsl.lib.sh` `find_missing_wsl_commands()`      |
-| `GFL`  | `get-filelist.lib.sh` `get_filelist()`          |
-| `IAE`  | `path.lib.sh` `_is_allowed_environ()`           |
-| `IGP`  | `get-filelist.lib.sh` `is_glob_pattern()`       |
-| `IPE`  | `path.lib.sh` `init_path_environ()`             |
-| `IUD`  | `path.lib.sh` `_is_under_dirs()`                |
-| `ISP`  | `path.lib.sh` `_is_safe_path()`                 |
-| `IVFN` | `init-vars.lib.sh` `init_vars()`                |
-| `IVPR` | `init-vars.lib.sh` `PROJECT_ROOT`               |
-| `IVSR` | `init-vars.lib.sh` `SCRIPT_ROOT`                |
-| `IWA`  | `wsl.lib.sh` `is_wsl_available()`               |
-| `IWH`  | `wsl.lib.sh` `is_windows_host()`                |
-| `LGP`  | `path.lib.sh` ロードガード                      |
-| `LGU`  | `utils.lib.sh` ロードガード                     |
-| `LAD`  | `path.lib.sh` `_list_allowed_dirs()`            |
-| `NP`   | `path.lib.sh` `normalize_path()`                |
-| `PAEO` | `args.lib.sh` `parse_args()` の `--`            |
-| `PAPT` | `args.lib.sh` `parse_args()` の素通し           |
-| `RCF`  | `utils.lib.sh` `resolve_configs()`              |
-| `RCS`  | `utils.lib.sh` `resolve_configs strict`         |
-| `RCE`  | `utils.lib.sh` `report_config_error()`          |
-| `RDT`  | `path.lib.sh` `_resolve_dots()`                 |
-| `REV`  | `path.lib.sh` `_resolve_environ()`              |
-| `RGS`  | `get-filelist.unit.spec.sh` `_rgs_write_stub()` |
-| `RLF`  | `get-filelist.lib.sh` `resolve_lint_filelist()` |
-| `TBP`  | `path.lib.sh` `_to_bash_path()`                 |
-| `TSP`  | `get-filelist.lib.sh` `to_slash_path()`         |
-| `XPE`  | `path.lib.sh` `_expand_environ()`               |
+| 略語   | 対象                                                             |
+| ------ | ---------------------------------------------------------------- |
+| `ATF`  | `get-filelist.lib.sh` `args_to_filter()`                         |
+| `CDL`  | `path.lib.sh` `convert_drive_letter()`                           |
+| `DSE`  | `path.lib.sh` `_path_detect_shell_env()`                         |
+| `EC`   | `utils.lib.sh` 終了コード定数                                    |
+| `EIW`  | `wsl.lib.sh` `exec_in_wsl()`                                     |
+| `FMW`  | `wsl.lib.sh` `find_missing_wsl_commands()`                       |
+| `GFL`  | `get-filelist.lib.sh` `get_filelist()`                           |
+| `IAP`  | `path.lib.sh` `is_abs_path()`                                    |
+| `IGP`  | `get-filelist.lib.sh` `is_glob_pattern()`                        |
+| `INI`  | `init-vars.lib.sh` の読み込み                                    |
+| `IPE`  | `path.lib.sh` `init_path_environ()`                              |
+| `IVFN` | `init-vars.lib.sh` `init_vars()`                                 |
+| `IVPR` | `init-vars.lib.sh` `PROJECT_ROOT`                                |
+| `IVSR` | `init-vars.lib.sh` `SCRIPT_ROOT`                                 |
+| `IWA`  | `wsl.lib.sh` `is_wsl_available()`                                |
+| `IWH`  | `wsl.lib.sh` `is_windows_host()`                                 |
+| `LGP`  | `path.lib.sh` ロードガード                                       |
+| `LGU`  | `utils.lib.sh` ロードガード                                      |
+| `MT`   | `tempfile.lib.sh` `make_temp()`                                  |
+| `NPO`  | `get-filelist.lib.sh` `_normalize_positive()`                    |
+| `PAEO` | `args.lib.sh` `parse_args()` の `--`                             |
+| `PAPT` | `args.lib.sh` `parse_args()` の素通し                            |
+| `PIPL` | `path.lib.sh` `_path_is_plain()`                                 |
+| `PJL`  | `path.lib.sh` `_path_join_allow_dirs()`                          |
+| `PLED` | `path.lib.sh` `_path_list_environ_dirs()`                        |
+| `PTH`  | `path.lib.sh` `normalize_path()`                                 |
+| `PUD`  | `path.lib.sh` `_path_under_dirs()`                               |
+| `RCE`  | `utils.lib.sh` `report_config_error()`                           |
+| `RCF`  | `utils.lib.sh` `resolve_configs()`                               |
+| `RCS`  | `utils.lib.sh` `resolve_configs strict`                          |
+| `REV`  | `path.lib.sh` `_path_resolve_environ()`                          |
+| `RGS`  | `get-filelist.lib.get-filelist.unit.spec.sh` `_rgs_write_stub()` |
+| `RLF`  | `get-filelist.lib.sh` `resolve_lint_filelist()`                  |
+| `RRC`  | `utils.lib.sh` `resolve_runner_config()`                         |
+| `TMP`  | `tempfile.lib.sh` `temp_name()`                                  |
+| `TSP`  | `get-filelist.lib.sh` `to_slash_path()`                          |
+| `TUP`  | `path.lib.sh` `to_unix_path()`                                   |
 
 ## SCR
 

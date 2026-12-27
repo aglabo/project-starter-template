@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# src: ./scripts/bump-version.sh
+# src: scripts/bump-version.sh
 # @(#) : Unify the ci-platform version across package.json, workflow refs and action/workflow headers
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
@@ -24,7 +24,7 @@
 set -euo pipefail
 
 _AGLA_LIB_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/libs"
-# shellcheck source=scripts/libs/args.lib.sh
+# shellcheck source=libs/args.lib.sh disable=SC1091
 . "${_AGLA_LIB_DIR}/args.lib.sh"
 
 PROJECT_ROOT="$(git rev-parse --show-toplevel 2> /dev/null || { cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd; })"
@@ -117,17 +117,11 @@ _parse_args() {
   fi
 }
 
-# ── main ─────────────────────────────────────────────────────────────────────
+# ── targets ──────────────────────────────────────────────────────────────────
 
-main() {
-  _parse_args "$@" || return 1
-
-  cd "$PROJECT_ROOT" || return 1
-
-  local mode="" f old
-  [[ $_DRY_RUN == true ]] && mode=" (dry-run)"
-  printf '\nBumping version to \033[1m%s\033[0m%s\n' "$_NEW_VERSION" "$mode"
-
+# Set the "version" of package.json
+_update_package_json() {
+  local old
   printf '\n[package.json]\n'
   if [[ -f package.json ]]; then
     old=$({ grep -m1 '"version"' package.json || true; } | { grep -oE "\"version\": \"${_SEMVER_RE}\"" || true; } | _first_semver)
@@ -138,7 +132,11 @@ main() {
       _apply "package.json" "package.json" "$old" _bump_json
     fi
   fi
+}
 
+# Set the "# @version" header of the actions and reusable workflows
+_update_headers() {
+  local f old
   printf '\n[header @version]\n'
   for f in .github/actions/*/action.yml .github/workflows/ru-*.yml; do
     [[ -f $f ]] || continue
@@ -149,7 +147,11 @@ main() {
     old=$({ grep -m1 '^# @version' "$f" || true; } | _first_semver)
     _apply "header" "$f" "$old" _bump_header
   done
+}
 
+# Set the ref of the aglabo/ci-platform uses: lines in the workflows
+_update_uses_refs() {
+  local f old
   printf '\n[uses: aglabo/ci-platform/...@v]\n'
   for f in .github/workflows/*.yml; do
     [[ -f $f ]] || continue
@@ -159,6 +161,22 @@ main() {
     old="${old:-$_NEW_VERSION}"
     _apply "uses ref" "$f" "$old" _bump_uses_ref
   done
+}
+
+# ── main ─────────────────────────────────────────────────────────────────────
+
+main() {
+  _parse_args "$@" || return 1
+
+  cd "$PROJECT_ROOT" || return 1
+
+  local mode=""
+  [[ $_DRY_RUN == true ]] && mode=" (dry-run)"
+  printf '\nBumping version to \033[1m%s\033[0m%s\n' "$_NEW_VERSION" "$mode"
+
+  _update_package_json
+  _update_headers
+  _update_uses_refs
 
   printf '\nDone.\n'
   printf 'NOTE: .github/workflows/actions.lock is not updated. Run "gh actions-lock" after tag v%s exists.\n' "$_NEW_VERSION"

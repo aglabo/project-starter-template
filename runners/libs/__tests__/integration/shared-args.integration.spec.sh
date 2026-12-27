@@ -9,21 +9,20 @@
 
 # shellcheck shell=bash
 
-# The behavior of the library is tested by the runners/libs specs; this spec only keeps the copy identical to it.
+# --- helpers ---
+Include "${SHELLSPEC_PROJECT_ROOT}/runners/libs/__tests__/spec_helper.sh"
 
-# Prints a library without its "# src:" line, the only line allowed to differ
-_body_of() {
-  grep -v '^# src:' "${SHELLSPEC_PROJECT_ROOT}/$1"
-}
-
+# --- test body ---
+# @description scripts/libs/args.lib.sh is a copy of the runners args.lib.sh, whose behavior is tested by the
+#              runners/libs specs. Scenario: the two files differ only in the src line.
 Describe "T-SCR-ARL: scripts/libs/args.lib.sh"
   Describe "Given: the runners args.lib.sh as the source of truth"
     Describe "When: the two files are compared"
       Describe "Then: [T-01-01] - they differ only in the src line"
         It "[Normal] T-SCR-ARL-01: the copy has the same body"
-          When call _body_of scripts/libs/args.lib.sh
+          When call body_of scripts/libs/args.lib.sh
           The status should be success
-          The output should eq "$(_body_of runners/libs/args.lib.sh)"
+          The output should eq "$(body_of runners/libs/args.lib.sh)"
         End
       End
     End

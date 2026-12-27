@@ -8,23 +8,17 @@
 # https://opensource.org/licenses/MIT
 
 # shellcheck shell=bash
-# init-vars.lib.unit.spec.sh - BDD spec for init-vars.lib.sh
-
-# --- Test harness ----------------------------------------------------------
+# The single-quoted strings are expanded later, by ShellSpec, a child shell or the library
+# shellcheck disable=SC2016
 
 Include "${SHELLSPEC_PROJECT_ROOT}/runners/libs/__tests__/spec_helper.sh"
 
-# --- Subject under test ----------------------------------------------------
-
+# --- internal helpers ---
 # Do not `Include` init-vars.lib.sh. `Include` sources it only once at spec load,
 # so the lib's double-source guard `readonly _LIB_INIT_VARS_LOADED=1` disables later
-# sources and the lib cannot be re-evaluated with a git stub in place.
+# sources and the lib cannot be re-evaluated.
 # Instead, each example sources a fixture copy of the lib from a separate probe process
 _IVPR_LIB="${SHELLSPEC_PROJECT_ROOT}/runners/libs/init-vars.lib.sh"
-
-# --- Internal helpers ------------------------------------------------------
-
-# Constants
 
 # Fixture tree root. Placed in the temp area ShellSpec removes when the run ends
 _IVPR_FIXTURE_ROOT="${SPEC_FIXTURE_BASE}/init-vars-fixture"
@@ -32,104 +26,78 @@ _IVPR_FIXTURE_ROOT="${SPEC_FIXTURE_BASE}/init-vars-fixture"
 # Fixture-ready marker. Keeps examples under `--jobs 4` from using a half-built tree
 _IVPR_FIXTURE_READY="${_IVPR_FIXTURE_ROOT}/.fixture-ready"
 
-# Fake project root. The value PROJECT_ROOT must resolve to when git is unavailable
-# (expected value for T-LIB-IVPR-08/09/11)
+# Fake project root. The value PROJECT_ROOT must resolve to for the probes
+# (expected value for T-LIB-IVPR-01/03/07)
 _IVPR_FAKE_ROOT="${_IVPR_FIXTURE_ROOT}/root"
 
 # Fixture copy of the lib. Probes source this one
 _IVPR_FIXTURE_LIB="${_IVPR_FAKE_ROOT}/runners/libs/init-vars.lib.sh"
 
-# Probe mimicking a caller directly under `runners/` (depth 1) (input for T-LIB-IVPR-08)
+# Probe mimicking a caller directly under `runners/` (depth 1) (input for T-LIB-IVPR-01)
 _IVPR_SHALLOW_PROBE="${_IVPR_FAKE_ROOT}/runners/probe-shallow.sh"
 
 # Probe mimicking a caller under `runners/exec/` (depth 2)
-# (input for T-LIB-IVPR-01/02/09/11)
+# (input for T-LIB-IVPR-02/03/07)
 _IVPR_DEEP_PROBE="${_IVPR_FAKE_ROOT}/runners/exec/probe-deep.sh"
-
-# Probe argument that selects the git success stub. Any other word selects the failure stub
-_IVPR_GIT_OK='git-ok'
-
-# Probe argument that selects the git failure stub
-_IVPR_GIT_NG='git-ng'
-
-# Path the git success stub returns for `rev-parse --show-toplevel` (expected value for T-LIB-IVPR-01)
-_IVPR_GIT_TOPLEVEL='/fake/git/toplevel'
-
-# Exit code of the git failure stub. 128 is what real git returns outside a repository
-_IVPR_GIT_FAILURE_CODE=128
 
 # PROJECT_ROOT preset by the caller (input and expected value for T-LIB-IVPR-02)
 _IVPR_PRESET_ROOT='/preset/root'
 
 # Probe output line count: exactly 2 lines, PROJECT_ROOT and SCRIPT_ROOT.
-# If the fallback is not wrapped in a subshell, PROJECT_ROOT spans 2 lines and breaks this
+# If the derivation is not wrapped in a subshell, PROJECT_ROOT spans 2 lines and breaks this
 _IVPR_PROBE_LINE_COUNT=2
 
 # SCRIPT_ROOT expected for a caller directly under `runners/` (depth 1).
-# Probes and fixture tree are shared with the PROJECT_ROOT tests (expected value for T-LIB-IVSR-01/02)
+# Probes and fixture tree are shared with the PROJECT_ROOT tests (expected value for T-LIB-IVSR-01)
 _IVSR_SHALLOW_SCRIPT_ROOT="${_IVPR_FAKE_ROOT}/runners"
 
 # SCRIPT_ROOT expected for a caller in `runners/exec/` (depth 2).
-# Differs from `_IVPR_FAKE_ROOT` used for PROJECT_ROOT (expected value for T-LIB-IVSR-03)
+# Differs from `_IVPR_FAKE_ROOT` used for PROJECT_ROOT (expected value for T-LIB-IVSR-02)
 _IVSR_DEEP_SCRIPT_ROOT="${_IVPR_FAKE_ROOT}/runners/exec"
 
-# Functions
-
-#
 # @description Copy init-vars.lib.sh and the libraries it sources into a directory
 # @arg $1 string Destination directory
-# @return 0 when every library was copied
-#
-_copy_init_vars_libs() {
+# @exitcode 0 when every library was copied
+copy_init_vars_libs() {
   local __src="${_IVPR_LIB%/*}"
   cp "$_IVPR_LIB" "${__src}/path.lib.sh" "$1/"
 }
 
-#
 # @description Writes a probe script for init-vars.lib.sh.
-#              The probe picks a git stub by its first argument (success for _IVPR_GIT_OK,
-#              failure otherwise), sources the fixture copy of the lib, and prints
+#              The probe sources the fixture copy of the lib and prints
 #              PROJECT_ROOT on line 1 and SCRIPT_ROOT on line 2.
 #              Identical probes are placed at different depths to observe that PROJECT_ROOT
 #              does not depend on the caller location (it resolves to the fake project root
 #              at either depth). SCRIPT_ROOT, by contrast, stays the caller directory,
 #              so the same 2-line output verifies both properties
 # @arg $1 string Path of the probe to write
-# @return 0 when the probe was written
-# @sideeffect Creates the probe script at $1
-#
-_write_init_vars_probe() {
+# @exitcode 0 when the probe was written
+#   Side effect: Creates the probe script at $1
+write_init_vars_probe() {
   cat > "$1" << EOF
 #!/usr/bin/env bash
-# Probe for init-vars.lib.sh (generated by the spec). \$1 selects the git stub
-if [[ "\${1:-}" == '${_IVPR_GIT_OK}' ]]; then
-  git() { printf '%s\n' '${_IVPR_GIT_TOPLEVEL}'; }
-else
-  git() { return ${_IVPR_GIT_FAILURE_CODE}; }
-fi
+# Probe for init-vars.lib.sh (generated by the spec)
 . '${_IVPR_FIXTURE_LIB}'
 printf '%s\n' "\${PROJECT_ROOT}" "\${SCRIPT_ROOT}"
 EOF
 }
 
-#
 # @description Builds the fake project tree. Copies the lib under test to
 #              `<fake-root>/runners/libs/` and places the depth-1 and depth-2 probes.
 #              Since `.shellspec` runs spec files in parallel with `--jobs 4`,
 #              completion is signaled by a marker created last, so later examples
 #              never pick up a half-built tree. On a mid-way failure no marker is
 #              left and it returns non-zero, so the next call rebuilds the tree
-# @arg none
-# @return 0 when the fixture tree is ready; 1 when it could not be built
-# @sideeffect Creates _IVPR_FIXTURE_ROOT and its contents on disk
-#
-_setup_init_vars_fixture() {
+# @noargs
+# @exitcode 0 when the fixture tree is ready; 1 when it could not be built
+#   Side effect: Creates _IVPR_FIXTURE_ROOT and its contents on disk
+setup_init_vars_fixture() {
   [[ -f $_IVPR_FIXTURE_READY ]] && return 0
 
   mkdir -p "${_IVPR_FAKE_ROOT}/runners/libs" "${_IVPR_FAKE_ROOT}/runners/exec" || return 1
-  _copy_init_vars_libs "${_IVPR_FIXTURE_LIB%/*}" || return 1
-  _write_init_vars_probe "$_IVPR_SHALLOW_PROBE" || return 1
-  _write_init_vars_probe "$_IVPR_DEEP_PROBE" || return 1
+  copy_init_vars_libs "${_IVPR_FIXTURE_LIB%/*}" || return 1
+  write_init_vars_probe "$_IVPR_SHALLOW_PROBE" || return 1
+  write_init_vars_probe "$_IVPR_DEEP_PROBE" || return 1
 
   # Create the completion marker only after every write has succeeded
   : > "$_IVPR_FIXTURE_READY" || return 1
@@ -139,253 +107,578 @@ _setup_init_vars_fixture() {
 # shellcheck disable=SC2016 # expanded by the child shell, not here
 _CHILD_SCRIPT='cd "$1" && . "$2" && printf "%s\n" "$PROJECT_ROOT"'
 
-# Child-process prefix replacing git with a stub that always fails
-# (_IVPR_GIT_FAILURE_CODE); used by T-LIB-IVPR-10.
-_GIT_FAIL_STUB="git() { return ${_IVPR_GIT_FAILURE_CODE}; }; "
-
-# Creates the fixtures under _TEST_DIR and resolves the expected roots.
+# @description Creates the fixtures under _TEST_DIR and resolves the expected roots.
 #   other/ : a foreign git repo used as the caller's cwd
-#   plain/ : a non-git directory
 #   proj/  : a non-git project holding a copy of the lib at runners/libs/
 #   repo/  : a git repo (no commits) holding a lib copy nested at a/b/runners/libs/,
-#            so its git toplevel (repo/) differs from the lib's ../.. (repo/a/b/)
-_setup_env() {
+#            so its git toplevel (repo/) differs from the expected root (repo/a/b/)
+setup_env() {
   make_temp_dir _TEST_DIR || return 1
   # Fixture repos live in a temp dir whose owner git cannot verify (e.g. Windows drives),
   # so allow them via command-line config scope without touching the user's git config.
   export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0='*'
-  mkdir -p "${_TEST_DIR}/other" "${_TEST_DIR}/plain" "${_TEST_DIR}/proj/runners/libs"
+  mkdir -p "${_TEST_DIR}/other" "${_TEST_DIR}/proj/runners/libs"
   mkdir -p "${_TEST_DIR}/repo/a/b/runners/libs"
   git -C "${_TEST_DIR}/other" init -q
   git -C "${_TEST_DIR}/repo" init -q
   _PROJ_LIB="${_TEST_DIR}/proj/runners/libs/init-vars.lib.sh"
-  _copy_init_vars_libs "${_PROJ_LIB%/*}"
+  copy_init_vars_libs "${_PROJ_LIB%/*}"
   _NESTED_LIB="${_TEST_DIR}/repo/a/b/runners/libs/init-vars.lib.sh"
-  _copy_init_vars_libs "${_NESTED_LIB%/*}"
-  _NESTED_GIT_ROOT=$(git -C "${_TEST_DIR}/repo" rev-parse --show-toplevel)
-  _NESTED_FALLBACK=$(cd "${_TEST_DIR}/repo/a/b" && pwd)
-  _CI_ROOT=$(git -C "${SHELLSPEC_PROJECT_ROOT}" rev-parse --show-toplevel)
-  _OTHER_ROOT=$(git -C "${_TEST_DIR}/other" rev-parse --show-toplevel)
-  _CI_FALLBACK=$(cd "${SHELLSPEC_PROJECT_ROOT}" && pwd)
+  copy_init_vars_libs "${_NESTED_LIB%/*}"
+  _NESTED_ROOT=$(cd "${_TEST_DIR}/repo/a/b" && pwd)
   _PROJ_ROOT=$(cd "${_TEST_DIR}/proj" && pwd)
 }
 
-# Sources a lib in a fresh child process with PROJECT_ROOT and the guard unset,
+# @description Sources a lib in a fresh child process with PROJECT_ROOT and the guard unset,
 # and prints the resolved PROJECT_ROOT.
 # Arguments: $1 - cwd of the child process, $2 - lib path
-_resolve_root() {
+resolve_root() {
   env -u PROJECT_ROOT -u _LIB_INIT_VARS_LOADED \
     bash -c "${_CHILD_SCRIPT}" _ "$1" "$2"
 }
 
-# Same as _resolve_root, but with git replaced by _GIT_FAIL_STUB,
-# forcing the ../.. fallback.
-# Arguments: $1 - cwd of the child process, $2 - lib path
-_resolve_root_git_fails() {
-  env -u PROJECT_ROOT -u _LIB_INIT_VARS_LOADED \
-    bash -c "${_GIT_FAIL_STUB}${_CHILD_SCRIPT}" _ "$1" "$2"
-}
-
-# Same as _resolve_root, but with PROJECT_ROOT preset in the child's env.
+# @description Same as resolve_root, but with PROJECT_ROOT preset in the child's env.
 # Arguments: $1 - cwd of the child process, $2 - lib path, $3 - PROJECT_ROOT value
-_resolve_root_with() {
+resolve_root_with() {
   env -u _LIB_INIT_VARS_LOADED PROJECT_ROOT="$3" \
     bash -c "${_CHILD_SCRIPT}" _ "$1" "$2"
 }
 
-# --- Test cases ------------------------------------------------------------
+# @description Script line printing "readonly" or "writable" for SCRIPT_ROOT.
+PRINT_ATTRIBUTE='if [[ ${SCRIPT_ROOT@a} == *r* ]]; then echo readonly; else echo writable; fi'
 
-#
-# Shared variable initialization lib sourced by every runner script.
-#
-Describe 'init-vars.lib.sh'
-  #
-  # Determining the project root. Use git output when git is available; otherwise
-  # derive it from the lib location. It must not depend on the caller directory depth.
-  # Checked both through the fixture probes and by sourcing the lib in a fresh process
-  #
-  Describe 'T-LIB-IVPR: PROJECT_ROOT'
-    Before '_setup_init_vars_fixture'
+# @description Script line sourcing init-vars.lib.sh; the script itself expands LIBS.
+SOURCE_INIT_VARS='. "$LIBS/init-vars.lib.sh"'
 
-    # Inside a git repository git is authoritative, and a caller-provided value takes precedence over it
-    Describe 'When: Normal cases'
-      It '[Normal] T-LIB-IVPR-01: uses git output as-is when git is available'
-        When run bash "$_IVPR_DEEP_PROBE" "$_IVPR_GIT_OK"
-        The line 1 of output should equal "$_IVPR_GIT_TOPLEVEL"
-        The lines of output should equal "$_IVPR_PROBE_LINE_COUNT"
-        The status should be success
+# @description Script line sourcing tempfile.lib.sh; the script itself expands LIBS.
+SOURCE_TEMPFILE='. "$LIBS/tempfile.lib.sh"'
+
+# @description Script line printing the names of the defined temp functions on one line.
+PRINT_TEMP_FUNCTIONS='echo "defined:$(declare -F _temp_dir _check_prefix temp_name make_temp | tr "\n" " ")"'
+
+# @description Make the fixture directory and export LIBS. Each example runs a script file in a fresh
+#              bash, so that source guards, readonly variables and inherited values do not leak.
+# @noargs
+# @set FIXTURE_DIR string Fixture directory
+# @set LIBS string Directory of the runners libraries
+setup_fixture() {
+  make_fixture_dir || return
+  export LIBS="${SHELLSPEC_PROJECT_ROOT}/runners/libs"
+}
+
+# @description Write the arguments as the lines of a script and run it without arguments.
+# @arg $@ string Lines of the script
+# @stdout Output of the script
+# @exitcode * Exit status of the script
+run_fixture() {
+  printf '%s\n' "$@" > "${FIXTURE_DIR}/fixture.sh"
+  env -u SCRIPT_ROOT -u PROJECT_ROOT bash "${FIXTURE_DIR}/fixture.sh"
+}
+
+# @description Write the arguments as the lines of s/s.sh in the fixture directory, and run it by
+#              that relative path.
+# @arg $@ string Lines of the script
+# @stdout Output of the script
+# @exitcode * Exit status of the script
+run_relative_fixture() {
+  mkdir -p "${FIXTURE_DIR}/s"
+  printf '%s\n' "$@" > "${FIXTURE_DIR}/s/s.sh"
+  (cd "$FIXTURE_DIR" && env -u SCRIPT_ROOT -u PROJECT_ROOT bash s/s.sh)
+}
+
+# @description Make the repository <fixture>/real/proj holding the libraries, and the link
+#              <fixture>/link -> real.
+# @noargs
+# @exitcode 0 The project is made
+setup_linked_project() {
+  mkdir -p "${FIXTURE_DIR}/real/proj/runners/libs"
+  cp "${LIBS}/init-vars.lib.sh" "${LIBS}/path.lib.sh" "${FIXTURE_DIR}/real/proj/runners/libs/"
+  git -C "${FIXTURE_DIR}/real/proj" init -q
+  make_link "${FIXTURE_DIR}/real" "${FIXTURE_DIR}/link"
+}
+
+# shellcheck disable=SC2016 # expanded by the child shell, not here
+_LIB_DIR_SCRIPT='. "$1" && printf "%s\n" "$_AGLA_LIB_DIR"'
+
+# shellcheck disable=SC2016 # expanded by the child shell, not here
+_REINIT_SCRIPT='. "$1" --no-finalize && unset PROJECT_ROOT && SCRIPT_ROOT= && init_vars "$2" && printf "%s\n" "$PROJECT_ROOT" "$SCRIPT_ROOT"'
+
+run_lib_dir() {
+  env -u _LIB_INIT_VARS_LOADED _AGLA_LIB_DIR=/preset/libs bash -c "$_LIB_DIR_SCRIPT" _ "$_IVPR_LIB"
+}
+
+run_reinit() {
+  env -u _LIB_INIT_VARS_LOADED PROJECT_ROOT=/preset/root bash -c "$_REINIT_SCRIPT" _ "$_IVPR_LIB" "${SHELLSPEC_PROJECT_ROOT}/runners/exec/x.sh"
+}
+
+# --- test body ---
+# @description Determining the project root: two levels above the lib, unless the caller provides one.
+# It depends neither on the caller directory depth nor on the current directory or git
+Describe "T-LIB-IVPR: PROJECT_ROOT"
+  Describe "Given: a probe script in the fake project"
+    BeforeEach 'setup_init_vars_fixture'
+
+    Describe "When: it runs without PROJECT_ROOT"
+      Describe "Then: [T-01-01] - derives the root from the location of the library"
+        It '[Normal] T-LIB-IVPR-01: derives the project root from a caller directly under runners/'
+          When run bash "$_IVPR_SHALLOW_PROBE"
+          The line 1 of output should equal "$_IVPR_FAKE_ROOT"
+          The lines of output should equal "$_IVPR_PROBE_LINE_COUNT"
+          The status should be success
+        End
+
+        It '[Normal] T-LIB-IVPR-03: derives the same root from a caller in runners/exec/'
+          When run bash "$_IVPR_DEEP_PROBE"
+          The line 1 of output should equal "$_IVPR_FAKE_ROOT"
+          The lines of output should equal "$_IVPR_PROBE_LINE_COUNT"
+          The status should be success
+        End
+
+        # A variable the caller exported as an empty string still means no value
+        It '[Edge] T-LIB-IVPR-07: treats an empty PROJECT_ROOT as unset'
+          When run env 'PROJECT_ROOT=' bash "$_IVPR_DEEP_PROBE"
+          The line 1 of output should equal "$_IVPR_FAKE_ROOT"
+          The lines of output should equal "$_IVPR_PROBE_LINE_COUNT"
+          The status should be success
+        End
       End
+    End
 
-      It '[Normal] T-LIB-IVPR-02: does not overwrite PROJECT_ROOT provided by the caller'
-        When run env "PROJECT_ROOT=${_IVPR_PRESET_ROOT}" bash "$_IVPR_DEEP_PROBE" "$_IVPR_GIT_OK"
-        The line 1 of output should equal "$_IVPR_PRESET_ROOT"
-        The lines of output should equal "$_IVPR_PROBE_LINE_COUNT"
-        The status should be success
+    Describe "When: it runs with PROJECT_ROOT set"
+      Describe "Then: [T-01-02] - keeps the value of the caller"
+        It '[Normal] T-LIB-IVPR-02: does not overwrite PROJECT_ROOT provided by the caller'
+          When run env "PROJECT_ROOT=${_IVPR_PRESET_ROOT}" bash "$_IVPR_DEEP_PROBE"
+          The line 1 of output should equal "$_IVPR_PRESET_ROOT"
+          The lines of output should equal "$_IVPR_PROBE_LINE_COUNT"
+          The status should be success
+        End
       End
+    End
+  End
 
-      # Only these examples use the _TEST_DIR fixture tree
-      Describe 'Fixture: foreign/plain/proj trees'
-        Before '_setup_env'
-        After 'remove_temp_dir _TEST_DIR'
+  Describe "Given: copies of the library in foreign, nested and plain trees"
+    BeforeEach 'setup_init_vars_fixture'
+    BeforeEach 'setup_env'
+    AfterEach 'remove_temp_dir _TEST_DIR'
 
-        It "[Normal] T-LIB-IVPR-03: cwd=<tmp>/other (foreign git repo) -> ci-platform root, git lookup anchored to the lib location"
-          When call _resolve_root "${_TEST_DIR}/other" "${_IVPR_LIB}"
-          The output should equal "${_CI_ROOT}"
-          The output should not equal "${_OTHER_ROOT}"
+    Describe "When: a copy is sourced from another repository"
+      Describe "Then: [T-01-03] - derives the root from the copy, not from git"
+        It "[Normal] T-LIB-IVPR-04: cwd=<tmp>/other (foreign git repo) -> <tmp>/proj, the location of the lib copy"
+          When call resolve_root "${_TEST_DIR}/other" "${_PROJ_LIB}"
+          The output should equal "${_PROJ_ROOT}"
         End
 
-        It "[Normal] T-LIB-IVPR-04: cwd=ci-platform root -> ci-platform root"
-          When call _resolve_root "${SHELLSPEC_PROJECT_ROOT}" "${_IVPR_LIB}"
-          The output should equal "${_CI_ROOT}"
+        It "[Normal] T-LIB-IVPR-05: lib copy in <tmp>/repo/a/b/runners/libs (git repo <tmp>/repo) -> <tmp>/repo/a/b, not the git toplevel"
+          When call resolve_root "${_TEST_DIR}/other" "${_NESTED_LIB}"
+          The output should equal "${_NESTED_ROOT}"
         End
+      End
+    End
 
-        It "[Normal] T-LIB-IVPR-05: cwd=<tmp>/other (foreign git repo) -> PROJECT_ROOT is a single line"
-          When call _resolve_root "${_TEST_DIR}/other" "${_IVPR_LIB}"
-          The lines of output should equal 1
-        End
-
-        It "[Normal] T-LIB-IVPR-06: lib copy in <tmp>/repo/a/b/runners/libs (git repo <tmp>/repo), cwd=<tmp>/other -> <tmp>/repo toplevel, not ../.."
-          When call _resolve_root "${_TEST_DIR}/other" "${_NESTED_LIB}"
-          The output should equal "${_NESTED_GIT_ROOT}"
-          The output should not equal "${_NESTED_FALLBACK}"
-          The output should not equal "${_OTHER_ROOT}"
-        End
-
-        It "[Normal] T-LIB-IVPR-07: PROJECT_ROOT=/explicit/override, cwd=<tmp>/other -> /explicit/override, overriding the git lookup"
-          When call _resolve_root_with "${_TEST_DIR}/other" "${_IVPR_LIB}" "/explicit/override"
+    Describe "When: PROJECT_ROOT is given"
+      Describe "Then: [T-01-04] - keeps the given root"
+        It "[Normal] T-LIB-IVPR-06: PROJECT_ROOT=/explicit/override -> /explicit/override"
+          When call resolve_root_with "${_TEST_DIR}/other" "${_PROJ_LIB}" "/explicit/override"
           The output should equal "/explicit/override"
         End
       End
     End
+  End
+End
 
-    # When git is unavailable, derive the project root from the lib location.
-    # It must resolve to the same root whatever directory depth the caller is at
-    Describe 'When: Error cases'
-      It '[Error] T-LIB-IVPR-08: derives the project root from a caller directly under runners/ when git fails'
-        When run bash "$_IVPR_SHALLOW_PROBE" "$_IVPR_GIT_NG"
-        The line 1 of output should equal "$_IVPR_FAKE_ROOT"
-        The lines of output should equal "$_IVPR_PROBE_LINE_COUNT"
-        The status should be success
-      End
+# @description Determining the caller script directory. It must keep pointing to the script that
+# sourced the lib, not to the lib itself. Even though the PROJECT_ROOT fallback is
+# based on the lib location, the meaning of SCRIPT_ROOT must not change
+Describe "T-LIB-IVSR: SCRIPT_ROOT"
+  Describe "Given: a probe script in the fake project"
+    BeforeEach 'setup_init_vars_fixture'
 
-      It '[Error] T-LIB-IVPR-09: derives the project root from a caller in runners/exec/ when git fails'
-        When run bash "$_IVPR_DEEP_PROBE" "$_IVPR_GIT_NG"
-        The line 1 of output should equal "$_IVPR_FAKE_ROOT"
-        The lines of output should equal "$_IVPR_PROBE_LINE_COUNT"
-        The status should be success
-      End
-
-      # Only these examples use the _TEST_DIR fixture tree
-      Describe 'Fixture: foreign/plain/proj trees'
-        Before '_setup_env'
-        After 'remove_temp_dir _TEST_DIR'
-
-        It "[Error] T-LIB-IVPR-10: git stub returns 128, cwd=<tmp>/other -> ci-platform root via ../.."
-          When call _resolve_root_git_fails "${_TEST_DIR}/other" "${_IVPR_LIB}"
-          The output should equal "${_CI_FALLBACK}"
-          The output should not equal "${_OTHER_ROOT}"
+    Describe "When: it runs directly under runners/"
+      Describe "Then: [T-01-01] - points to the directory of the caller"
+        It '[Normal] T-LIB-IVSR-01: points to the directory of a caller directly under runners/'
+          When run bash "$_IVPR_SHALLOW_PROBE"
+          The line 2 of output should equal "$_IVSR_SHALLOW_SCRIPT_ROOT"
+          The lines of output should equal "$_IVPR_PROBE_LINE_COUNT"
+          The status should be success
         End
       End
     End
 
-    # A variable the caller exported as an empty string still means no value
-    Describe 'When: Edge cases'
-      It '[Edge] T-LIB-IVPR-11: treats an empty PROJECT_ROOT as unset and falls back'
-        When run env 'PROJECT_ROOT=' bash "$_IVPR_DEEP_PROBE" "$_IVPR_GIT_NG"
-        The line 1 of output should equal "$_IVPR_FAKE_ROOT"
-        The lines of output should equal "$_IVPR_PROBE_LINE_COUNT"
-        The status should be success
+    Describe "When: it runs in runners/exec/"
+      Describe "Then: [T-01-02] - points to runners/exec"
+        # When the caller is one level deeper, SCRIPT_ROOT and PROJECT_ROOT are different directories
+        It '[Edge] T-LIB-IVSR-02: points to runners/exec for a caller in runners/exec/'
+          When run bash "$_IVPR_DEEP_PROBE"
+          The line 2 of output should equal "$_IVSR_DEEP_SCRIPT_ROOT"
+          The lines of output should equal "$_IVPR_PROBE_LINE_COUNT"
+          The status should be success
+        End
       End
+    End
+  End
+End
 
-      # Only these examples use the _TEST_DIR fixture tree
-      Describe 'Fixture: foreign/plain/proj trees'
-        Before '_setup_env'
-        After 'remove_temp_dir _TEST_DIR'
+# @description The library directory and the function that sets the variables
+Describe "T-LIB-IVFN: init_vars()"
+  Describe "Given: a child shell with preset variables"
+    Describe "When: the library is sourced"
+      Describe "Then: [T-01-01] - sets _AGLA_LIB_DIR from its own location"
+        # shellcheck disable=SC2016 # expanded by the child shell, not here
+        # shellcheck disable=SC2016 # expanded by the child shell, not here
+        It '[Normal] T-LIB-IVFN-01: sets _AGLA_LIB_DIR to the directory of the lib, ignoring a preset value'
+          When call run_lib_dir
+          The output should equal "$(cd "${_IVPR_LIB%/*}" && pwd)"
+        End
+      End
+    End
 
-        It "[Edge] T-LIB-IVPR-12: cwd=<tmp>/plain (non-git) -> ci-platform root, unaffected by the caller cwd"
-          When call _resolve_root "${_TEST_DIR}/plain" "${_IVPR_LIB}"
-          The output should equal "${_CI_ROOT}"
+    Describe "When: init_vars is called again"
+      Describe "Then: [T-01-02] - recomputes the variables"
+        It '[Normal] T-LIB-IVFN-02: recomputes the variables when called again'
+          When call run_reinit
+          The line 1 of output should equal "$(cd "${SHELLSPEC_PROJECT_ROOT}" && pwd)"
+          The line 2 of output should equal "$(cd "${SHELLSPEC_PROJECT_ROOT}/runners/exec" && pwd)"
+        End
+      End
+    End
+  End
+End
+
+# @description init-vars.lib.sh initializes the variables of a runner script: SCRIPT_ROOT, PROJECT_ROOT and
+#              the registered directories. Scenarios: preset, late and repeated sources, loads that cannot
+#              complete, projects reached through a link, and unusable environment variables.
+Describe "T-LIB-INI: init-vars.lib.sh"
+  BeforeEach 'setup_fixture'
+  AfterEach 'cleanup_fixture_dir'
+
+  Describe "Given: a script that sets SCRIPT_ROOT itself"
+    Describe "When: init-vars.lib.sh is sourced"
+      Describe "Then: [T-01-01] - init_vars keeps the value"
+        It "[Normal] T-LIB-INI-01: keeps a preset SCRIPT_ROOT"
+          When call run_fixture 'SCRIPT_ROOT=/mine' "$SOURCE_INIT_VARS" 'echo "$SCRIPT_ROOT"'
+          The status should be success
+          The output should eq "/mine"
         End
 
-        It "[Edge] T-LIB-IVPR-13: PROJECT_ROOT='' (empty, treated as unset), cwd=<tmp>/other -> ci-platform root"
-          When call _resolve_root_with "${_TEST_DIR}/other" "${_IVPR_LIB}" ""
-          The output should equal "${_CI_ROOT}"
-          The output should not equal "${_OTHER_ROOT}"
-        End
-
-        It "[Edge] T-LIB-IVPR-14: lib copy in non-git <tmp>/proj, cwd=<tmp>/other -> <tmp>/proj, fallback not hijacked by the caller cwd repo"
-          When call _resolve_root "${_TEST_DIR}/other" "${_PROJ_LIB}"
-          The output should equal "${_PROJ_ROOT}"
-          The output should not equal "${_OTHER_ROOT}"
+        It "[Normal] T-LIB-INI-02: readonly SCRIPT_ROOT is not an error"
+          When call run_fixture 'readonly SCRIPT_ROOT=/mine' "$SOURCE_INIT_VARS" 'init_vars' 'echo "$?:$SCRIPT_ROOT"'
+          The status should be success
+          The output should eq "0:/mine"
+          The error should eq ""
         End
       End
     End
   End
 
-  #
-  # Determining the caller script directory. It must keep pointing to the script that
-  # sourced the lib, not to the lib itself. Even though the PROJECT_ROOT fallback is
-  # based on the lib location, the meaning of SCRIPT_ROOT must not change
-  #
-  Describe 'T-LIB-IVSR: SCRIPT_ROOT'
-    Before '_setup_init_vars_fixture'
+  Describe "Given: a script that runs with no SCRIPT_ROOT"
+    Describe "When: init-vars.lib.sh is sourced"
+      Describe "Then: [T-01-02] - SCRIPT_ROOT is made readonly"
+        It "[Normal] T-LIB-INI-03: plain source finalizes"
+          When call run_fixture "$SOURCE_INIT_VARS" "$PRINT_ATTRIBUTE"
+          The status should be success
+          The output should eq "readonly"
+        End
 
-    # Even when git is available, SCRIPT_ROOT must not be pulled toward the git answer
-    Describe 'When: Normal cases'
-      It '[Normal] T-LIB-IVSR-01: points to the directory of a caller directly under runners/ when git is available'
-        When run bash "$_IVPR_SHALLOW_PROBE" "$_IVPR_GIT_OK"
-        The line 2 of output should equal "$_IVSR_SHALLOW_SCRIPT_ROOT"
-        The lines of output should equal "$_IVPR_PROBE_LINE_COUNT"
-        The status should be success
-      End
-    End
-
-    # The git fallback only concerns the PROJECT_ROOT line and does not affect SCRIPT_ROOT
-    Describe 'When: Error cases'
-      It '[Error] T-LIB-IVSR-02: stays the directory of a caller directly under runners/ when git fails'
-        When run bash "$_IVPR_SHALLOW_PROBE" "$_IVPR_GIT_NG"
-        The line 2 of output should equal "$_IVSR_SHALLOW_SCRIPT_ROOT"
-        The lines of output should equal "$_IVPR_PROBE_LINE_COUNT"
-        The status should be success
-      End
-    End
-
-    # When the caller is one level deeper, SCRIPT_ROOT and PROJECT_ROOT are different directories
-    Describe 'When: Edge cases'
-      It '[Edge] T-LIB-IVSR-03: points to runners/exec for a caller in runners/exec/'
-        When run bash "$_IVPR_DEEP_PROBE" "$_IVPR_GIT_NG"
-        The line 2 of output should equal "$_IVSR_DEEP_SCRIPT_ROOT"
-        The lines of output should equal "$_IVPR_PROBE_LINE_COUNT"
-        The status should be success
+        It "[Normal] T-LIB-INI-04: init_vars_finalize locks after --no-finalize"
+          When call run_fixture "$SOURCE_INIT_VARS --no-finalize" 'init_vars_finalize' "$PRINT_ATTRIBUTE"
+          The status should be success
+          The output should eq "readonly"
+          The error should eq ""
+        End
       End
     End
   End
 
-  #
-  # The library directory and the function that sets the variables
-  #
-  Describe 'T-LIB-IVFN: init_vars()'
-    # shellcheck disable=SC2016 # expanded by the child shell, not here
-    _LIB_DIR_SCRIPT='. "$1" && printf "%s\n" "$_AGLA_LIB_DIR"'
-    # shellcheck disable=SC2016 # expanded by the child shell, not here
-    _REINIT_SCRIPT='. "$1" && unset PROJECT_ROOT && SCRIPT_ROOT= && init_vars "$2" && printf "%s\n" "$PROJECT_ROOT" "$SCRIPT_ROOT"'
+  Describe "Given: a script that loads a library of the libs directory"
+    Describe "When: tempfile.lib.sh sources init-vars.lib.sh"
+      Describe "Then: [T-01-03] - SCRIPT_ROOT is neither set nor locked"
+        It "[Normal] T-LIB-INI-05: tempfile.lib.sh leaves SCRIPT_ROOT undeclared"
+          When call run_fixture "$SOURCE_TEMPFILE" 'declare -p SCRIPT_ROOT 2> /dev/null || echo undeclared'
+          The status should be success
+          The output should eq "undeclared"
+        End
 
-    _run_lib_dir() {
-      env -u _LIB_INIT_VARS_LOADED _AGLA_LIB_DIR=/preset/libs bash -c "$_LIB_DIR_SCRIPT" _ "$_IVPR_LIB"
-    }
-    _run_reinit() {
-      env -u _LIB_INIT_VARS_LOADED PROJECT_ROOT=/preset/root bash -c "$_REINIT_SCRIPT" _ "$_IVPR_LIB" "${SHELLSPEC_PROJECT_ROOT}/runners/exec/x.sh"
-    }
+        It "[Normal] T-LIB-INI-06: ScriptRoot is not registered"
+          When call run_fixture "$SOURCE_TEMPFILE" "normalize_path '\${ScriptRoot}/x'"
+          The status should be failure
+          The output should eq ""
+          The error should eq "Error: invalid environ: ScriptRoot"
+        End
 
-    It '[Normal] T-LIB-IVFN-01: sets _AGLA_LIB_DIR to the directory of the lib, ignoring a preset value'
-      When call _run_lib_dir
-      The output should equal "$(cd "${_IVPR_LIB%/*}" && pwd)"
+        It "[Normal] T-LIB-INI-07: preset SCRIPT_ROOT survives tempfile.lib.sh"
+          When call run_fixture 'SCRIPT_ROOT=/mine' "$SOURCE_TEMPFILE" 'echo "$SCRIPT_ROOT"'
+          The status should be success
+          The output should eq "/mine"
+        End
+      End
+    End
+  End
+
+  Describe "Given: a script that loaded tempfile.lib.sh first"
+    Describe "When: the script sources init-vars.lib.sh"
+      Describe "Then: [T-01-04] - the script gets its own SCRIPT_ROOT"
+        It "[Normal] T-LIB-INI-08: late source sets the script directory"
+          When call run_fixture "$SOURCE_TEMPFILE" "$SOURCE_INIT_VARS" 'echo "$SCRIPT_ROOT"'
+          The status should be success
+          The output should eq "$FIXTURE_DIR"
+        End
+
+        It "[Normal] T-LIB-INI-09: late source finalizes"
+          When call run_fixture "$SOURCE_TEMPFILE" "$SOURCE_INIT_VARS" "$PRINT_ATTRIBUTE"
+          The status should be success
+          The output should eq "readonly"
+        End
+
+        It "[Normal] T-LIB-INI-10: late source with --no-finalize"
+          When call run_fixture "$SOURCE_TEMPFILE" "$SOURCE_INIT_VARS --no-finalize" \
+            "echo \"\$SCRIPT_ROOT \$(${PRINT_ATTRIBUTE})\""
+          The status should be success
+          The output should eq "$FIXTURE_DIR writable"
+        End
+
+        It "[Normal] T-LIB-INI-11: late source registers ScriptRoot"
+          When call run_fixture "$SOURCE_TEMPFILE" "$SOURCE_INIT_VARS" "normalize_path '\${ScriptRoot}/x'"
+          The status should be success
+          The output should eq "${FIXTURE_DIR}/x"
+        End
+      End
+    End
+  End
+
+  Describe "Given: a script run without arguments or with an empty SCRIPT_ROOT"
+    Describe "When: init-vars.lib.sh is sourced"
+      Describe "Then: [T-01-05] - existing behavior is unchanged"
+        It "[Edge] T-LIB-INI-12: --no-finalize leaves SCRIPT_ROOT writable"
+          When call run_fixture "$SOURCE_INIT_VARS --no-finalize" 'SCRIPT_ROOT=/changed' 'echo "$SCRIPT_ROOT"'
+          The status should be success
+          The output should eq "/changed"
+          The error should eq ""
+        End
+
+        It "[Edge] T-LIB-INI-13: unset SCRIPT_ROOT takes the script directory"
+          When call run_fixture "$SOURCE_INIT_VARS" 'echo "$SCRIPT_ROOT"'
+          The status should be success
+          The output should eq "$FIXTURE_DIR"
+        End
+
+        It "[Edge] T-LIB-INI-14: empty SCRIPT_ROOT takes the script directory"
+          When call run_fixture "SCRIPT_ROOT=''" "$SOURCE_INIT_VARS" 'echo "$SCRIPT_ROOT"'
+          The status should be success
+          The output should eq "$FIXTURE_DIR"
+        End
+      End
+    End
+  End
+
+  Describe "Given: a script that makes PROJECT_ROOT readonly"
+    Describe "When: init-vars.lib.sh is sourced"
+      Describe "Then: [T-01-06] - PROJECT_ROOT is kept without an assignment"
+        It "[Edge] T-LIB-INI-15: re-source with a readonly PROJECT_ROOT"
+          When call run_fixture "$SOURCE_INIT_VARS" 'readonly PROJECT_ROOT' "$SOURCE_INIT_VARS" 'echo "$?"'
+          The status should be success
+          The output should eq "0"
+          The error should eq ""
+        End
+
+        It "[Edge] T-LIB-INI-16: first source with a preset readonly PROJECT_ROOT"
+          When call run_fixture 'readonly PROJECT_ROOT=/proj' "$SOURCE_INIT_VARS" 'echo "$?:$PROJECT_ROOT"'
+          The status should be success
+          The output should eq "0:/proj"
+          The error should eq ""
+        End
+      End
+    End
+  End
+
+  Describe "Given: a script that already sourced init-vars.lib.sh"
+    Describe "When: it is sourced again"
+      Describe "Then: [T-01-07] - nothing is initialized again"
+        It "[Normal] T-LIB-INI-17: second source leaves _PATH_ENVIRON and SCRIPT_ROOT untouched"
+          When call run_fixture "$SOURCE_INIT_VARS --no-finalize" "SCRIPT_ROOT=''" '_PATH_ENVIRON[Marker]=/m' \
+            "$SOURCE_INIT_VARS --no-finalize" 'echo "[$SCRIPT_ROOT] ${_PATH_ENVIRON[Marker]-gone}"'
+          The status should be success
+          The output should eq "[] /m"
+        End
+
+        It "[Normal] T-LIB-INI-18: plain second source after --no-finalize does not lock"
+          When call run_fixture "$SOURCE_INIT_VARS --no-finalize" "$SOURCE_INIT_VARS" "$PRINT_ATTRIBUTE"
+          The status should be success
+          The output should eq "writable"
+        End
+
+        It "[Normal] T-LIB-INI-19: a library sourced after the script does not initialize"
+          When call run_fixture "$SOURCE_INIT_VARS --no-finalize" '_PATH_ENVIRON[Marker]=/m' \
+            "$SOURCE_TEMPFILE" 'echo "${_PATH_ENVIRON[Marker]-gone}"'
+          The status should be success
+          The output should eq "/m"
+        End
+      End
+    End
+  End
+
+  Describe "Given: a load that cannot complete"
+    Describe "When: init-vars.lib.sh is sourced or init_vars is called"
+      Describe "Then: [T-01-08] - the failure is reported"
+        It "[Error] T-LIB-INI-20: a missing path.lib.sh fails the source and a later source retries"
+          mkdir "${FIXTURE_DIR}/libs"
+          cp "${LIBS}/init-vars.lib.sh" "${FIXTURE_DIR}/libs/"
+          When call run_fixture 'LIB="${0%/*}/libs/init-vars.lib.sh"' \
+            '. "$LIB" || echo "failed ${_LIB_INIT_VARS_LOADED-unset}"' \
+            'cp "$LIBS/path.lib.sh" "${0%/*}/libs/"' '. "$LIB"' 'echo "$?"'
+          The status should be success
+          The line 1 of output should eq "failed unset"
+          The line 2 of output should eq "0"
+          The error should include "path.lib.sh"
+        End
+
+        It "[Error] T-LIB-INI-21: init_vars fails when cd fails"
+          When call run_fixture "$SOURCE_INIT_VARS --no-finalize" 'unset SCRIPT_ROOT' \
+            'init_vars /nonexistent/x.sh' 'echo "$?:${SCRIPT_ROOT:-empty}"'
+          The status should be success
+          The output should eq "1:empty"
+          The error should include "/nonexistent"
+        End
+
+        It "[Error] T-LIB-INI-22: a failed cd at source time fails the source"
+          When call run_relative_fixture 'cd /' "$SOURCE_INIT_VARS || echo failed" \
+            'echo "[${SCRIPT_ROOT-}] ${_LIB_INIT_VARS_LOADED-unset}"' "$PRINT_ATTRIBUTE"
+          The status should be success
+          The line 1 of output should eq "failed"
+          The line 2 of output should eq "[] unset"
+          The line 3 of output should eq "writable"
+          The error should not eq ""
+        End
+      End
+    End
+  End
+
+  Describe "Given: a script run by a relative path"
+    Describe "When: it sources init-vars.lib.sh after a library and cd"
+      Describe "Then: [T-01-09] - relative paths are resolved from the right directory"
+        It "[Normal] T-LIB-INI-23: SCRIPT_ROOT is the script directory after cd"
+          mkdir "${FIXTURE_DIR}/other"
+          When call run_relative_fixture "$SOURCE_TEMPFILE" 'cd other' "$SOURCE_INIT_VARS" 'echo "$SCRIPT_ROOT"'
+          The status should be success
+          The output should eq "${FIXTURE_DIR}/s"
+        End
+
+        It "[Edge] T-LIB-INI-24: a same-named directory at the cd target is not taken"
+          mkdir -p "${FIXTURE_DIR}/other/s"
+          When call run_relative_fixture "$SOURCE_TEMPFILE" 'cd other' "$SOURCE_INIT_VARS" 'echo "$SCRIPT_ROOT"'
+          The status should be success
+          The output should eq "${FIXTURE_DIR}/s"
+        End
+
+        It "[Edge] T-LIB-INI-25: init_vars keeps a relative argument relative to the current directory"
+          mkdir -p "${FIXTURE_DIR}/other/s"
+          When call run_relative_fixture "$SOURCE_INIT_VARS --no-finalize" 'cd other' 'unset SCRIPT_ROOT' \
+            'init_vars s/x.sh' 'echo "$SCRIPT_ROOT"'
+          The status should be success
+          The output should eq "${FIXTURE_DIR}/other/s"
+        End
+
+        It "[Edge] T-LIB-INI-26: a relative sourced caller stays relative to the current directory"
+          mkdir -p "${FIXTURE_DIR}/other/s"
+          echo '. "$LIBS/init-vars.lib.sh"' > "${FIXTURE_DIR}/other/s/inc.sh"
+          When call run_relative_fixture "$SOURCE_TEMPFILE" 'cd other' '. s/inc.sh' 'echo "$SCRIPT_ROOT"'
+          The status should be success
+          The output should eq "${FIXTURE_DIR}/other/s"
+        End
+      End
+    End
+  End
+
+  Describe "Given: a git project reached through a symlinked directory"
+    # The scripts preset SCRIPT_ROOT, as the fixture directory would otherwise be allowed as a whole
+    BeforeEach 'setup_linked_project'
+
+    Describe "When: init-vars.lib.sh is sourced through the link without PROJECT_ROOT"
+      Describe "Then: [T-01-10] - the project is known by the link name"
+        It "[Normal] T-LIB-INI-27: PROJECT_ROOT keeps the link name"
+          Skip if "a real symlink cannot be created" not_a_symlink "${FIXTURE_DIR}/link"
+          When call run_fixture 'unset TMP TEMP' 'SCRIPT_ROOT=/no-such-deckrd-dir' '. "${0%/*}/link/proj/runners/libs/init-vars.lib.sh"' \
+            'echo "$PROJECT_ROOT"'
+          The status should be success
+          The output should eq "${FIXTURE_DIR}/link/proj"
+          The stderr should eq ""
+        End
+
+        It "[Normal] T-LIB-INI-28: normalize_path puts a relative path under the link name"
+          Skip if "a real symlink cannot be created" not_a_symlink "${FIXTURE_DIR}/link"
+          When call run_fixture 'unset TMP TEMP' 'SCRIPT_ROOT=/no-such-deckrd-dir' '. "${0%/*}/link/proj/runners/libs/init-vars.lib.sh"' \
+            'normalize_path a.md'
+          The status should be success
+          The output should eq "${FIXTURE_DIR}/link/proj/a.md"
+          The stderr should eq ""
+        End
+
+        It "[Normal] T-LIB-INI-29: normalize_path accepts a path written with the link name"
+          Skip if "a real symlink cannot be created" not_a_symlink "${FIXTURE_DIR}/link"
+          When call run_fixture 'unset TMP TEMP' 'SCRIPT_ROOT=/no-such-deckrd-dir' '. "${0%/*}/link/proj/runners/libs/init-vars.lib.sh"' \
+            'normalize_path "${0%/*}/link/proj/a.md"'
+          The status should be success
+          The output should eq "${FIXTURE_DIR}/link/proj/a.md"
+          The stderr should eq ""
+        End
+      End
+    End
+  End
+
+  Describe "Given: an environment variable that is not usable"
+    Describe "When: init_vars is called"
+      Describe "Then: [T-01-11] - the failure is returned"
+        It "[Error] T-LIB-INI-30: init_vars returns 1"
+          When call run_fixture "$SOURCE_INIT_VARS" 'TEMP=rel' 'init_vars' 'echo "$?"'
+          The status should be success
+          The output should eq "1"
+          The stderr should eq "Error: invalid environ: TEMP"
+        End
+      End
     End
 
-    It '[Normal] T-LIB-IVFN-02: recomputes the variables when called again'
-      When call _run_reinit
-      The line 1 of output should equal "$(git -C "$SHELLSPEC_PROJECT_ROOT" rev-parse --show-toplevel)"
-      The line 2 of output should equal "$(cd "${SHELLSPEC_PROJECT_ROOT}/runners/exec" && pwd)"
+    Describe "When: a script with set -euo pipefail sources init-vars.lib.sh"
+      Describe "Then: [T-01-12] - the script stops"
+        It "[Error] T-LIB-INI-31: runs no line after the source"
+          When call run_fixture 'set -euo pipefail' 'TEMP=rel' "$SOURCE_INIT_VARS" 'echo reached'
+          The status should eq 1
+          The output should eq ""
+          The stderr should eq "Error: invalid environ: TEMP"
+        End
+      End
+    End
+  End
+
+  Describe "Given: a script without set -e and an environment variable that is not usable"
+    Describe "When: tempfile.lib.sh is sourced"
+      Describe "Then: [T-01-13] - the load fails"
+        It "[Error] T-LIB-INI-32: returns 1 and defines no temp function"
+          When call run_fixture 'TEMP=rel' "$SOURCE_TEMPFILE" 'echo "$?"' "$PRINT_TEMP_FUNCTIONS"
+          The status should be success
+          The line 1 of output should eq "1"
+          The line 2 of output should eq "defined:"
+          The stderr should eq "Error: invalid environ: TEMP"
+        End
+      End
+    End
+
+    Describe "When: tempfile.lib.sh is sourced again after the failure"
+      Describe "Then: [T-01-14] - the failed load is not taken as loaded"
+        It "[Error] T-LIB-INI-33: fails again while the value is not usable"
+          When call run_fixture 'TEMP=rel' "$SOURCE_TEMPFILE" "$SOURCE_TEMPFILE" 'echo "$?"' "$PRINT_TEMP_FUNCTIONS"
+          The status should be success
+          The line 1 of output should eq "1"
+          The line 2 of output should eq "defined:"
+          The stderr should include "Error: invalid environ: TEMP"
+        End
+
+        It "[Normal] T-LIB-INI-34: loads after the value is corrected"
+          When call run_fixture 'TEMP=rel' "$SOURCE_TEMPFILE" 'TEMP=/tmp' "$SOURCE_TEMPFILE" 'echo "$?"' "$PRINT_TEMP_FUNCTIONS"
+          The status should be success
+          The line 1 of output should eq "0"
+          The line 2 of output should eq "defined:_temp_dir _check_prefix temp_name make_temp "
+          The stderr should eq "Error: invalid environ: TEMP"
+        End
+      End
     End
   End
 End
