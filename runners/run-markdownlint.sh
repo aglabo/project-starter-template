@@ -55,7 +55,7 @@ _native_path() {
 # @description Run markdownlint with the checked-in config,
 #              or with the global config when the checked-in one is absent
 # @arg $@ string Options, files, directories, globs and '!' exclusions.
-#   Every invocation is resolved by resolve_lint_filelist (see its shdoc), so markdownlint-cli2
+#   Every invocation is resolved by resolve_lint_filelist (see its doc comment), so markdownlint-cli2
 #   receives --no-globs, the options and a list of files, never a directory, a glob or a '!' argument.
 #   cli2 reads its arguments as globs, so each file is passed as a literal path (':' prefix);
 #   an absolute path is converted to its native form first.
