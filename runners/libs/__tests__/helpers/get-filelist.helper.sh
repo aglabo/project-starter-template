@@ -36,3 +36,16 @@ _make_files() {
     : > "${_ROOT}/${file}"
   done
 }
+
+#
+# @description Run a command in the search root with CDPATH exported, naming a decoy
+#              directory that holds another "pkg". A cd that used CDPATH would enter the
+#              decoy and print its path. Used by the CDPATH cases
+# @arg $@ Command and its arguments
+# @exitcode Exit code of the command
+#
+_with_cdpath() {
+  (
+    cd "$_ROOT" && export CDPATH="${_ROOT}/decoy" && "$@"
+  )
+}
