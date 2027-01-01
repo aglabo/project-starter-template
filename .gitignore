@@ -164,12 +164,22 @@ thumbs.db
 
 #   API keys / credentials
 **/*.key
+**/*-key*
+**/*_key*
 **/*.pem
 **/*.p12
 **/*.pfx
 **/*apikey*
-**/*api-key*
-**/*api_key*
+
+# GnuPG Keys
+private-keys-*
+*.gpg
+
+# SSH Keys
+**/.ssh
+**/id_rsa*
+**/id_ed25519*
+
 
 # temporary directories
 **/temp
