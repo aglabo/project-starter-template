@@ -96,7 +96,7 @@ setup_config_dir() {
 Describe "T-LIB-EC: exit code constants"
   Describe "Given: the library is loaded"
     Describe "When: an exit code constant is read"
-      Describe "Then: [T-01-01] - holds the sysexits value"
+      Describe "Then: [T-01-01] - holds the conventional exit code"
         It '[Normal] T-LIB-EC-01: EXIT_CONFIG_NOT_FOUND is 78 (EX_CONFIG)'
           The value "$EXIT_CONFIG_NOT_FOUND" should equal 78
         End
