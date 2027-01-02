@@ -53,7 +53,7 @@ _escape_lint_files() {
 # @description Run textlint with the checked-in config,
 #              or with the global config when the checked-in one is absent
 # @arg $@ string Options, files, directories, globs and '!' exclusions.
-#   Every invocation is resolved by resolve_lint_filelist (see its shdoc), so textlint receives
+#   Every invocation is resolved by resolve_lint_filelist (see its doc comment), so textlint receives
 #   the options and a list of files, never a directory, a glob of the caller or a '!' argument.
 #   TEXTLINT_VALUE_OPTIONS keeps values such as 'json' in '--format json' from being read as paths.
 #   '-' (stdin) is passed through. With '--stdin' all arguments are passed through as given,

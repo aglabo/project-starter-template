@@ -11,7 +11,9 @@ version: 2
 updates:
   # GitHub Actions: security updates only
   - package-ecosystem: github-actions
-    directory: "/"
+    directories: # "/" = workflows, actions/* = SHA-pinned composite actions
+      - "/"
+      - "/.github/actions/*"
 
     schedule:
       interval: weekly
@@ -30,7 +32,9 @@ updates:
 
   # npm: security updates only
   - package-ecosystem: npm
-    directory: "/"
+    directories:
+      - "/"
+      - "/aglabo.github.io/"
 
     schedule:
       interval: weekly

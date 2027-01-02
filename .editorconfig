@@ -71,7 +71,7 @@ tab_width = 4
 # Source Code Files
 # ----------------------------------------------------------
 # TypeScript
-#[*.{ts,tsx}]
+#[*.{ts,tsx,js,jsx}]
 #indent_style = space
 #indent_size = 2
 #tab_width = 2
